@@ -6,7 +6,9 @@ class FolderManager {
 
 
     fun createFolder(parentDir: File, folderName: String): Boolean {
-        val newFolder = File(parentDir, folderName)
+        val trimmed = folderName.trim()
+        if (trimmed.isEmpty() || trimmed.startsWith(".")) return false
+        val newFolder = File(parentDir, trimmed)
         return if (!newFolder.exists()) {
             newFolder.mkdirs()
             File(newFolder, ".nomedia").createNewFile()

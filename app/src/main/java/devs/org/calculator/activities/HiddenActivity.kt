@@ -323,7 +323,7 @@ class HiddenActivity : BaseActivity() {
             callback = object : DialogUtil.InputDialogCallback {
                 override fun onPositiveButtonClicked(input: String) {
                     val newName = input.trim()
-                    if (newName.isNotEmpty()) {
+                    if (isValidFolderName(newName)) {
                         try {
                             folderManager.createFolder(hiddenDir, newName)
                             refreshCurrentView()
@@ -334,6 +334,12 @@ class HiddenActivity : BaseActivity() {
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
+                    } else {
+                        Toast.makeText(
+                            this@HiddenActivity,
+                            getString(R.string.invalid_folder_name),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             }
