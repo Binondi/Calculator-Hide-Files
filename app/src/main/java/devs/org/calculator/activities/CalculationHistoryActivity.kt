@@ -12,6 +12,7 @@ import devs.org.calculator.adapters.HistoryAdapter
 import devs.org.calculator.database.AppDatabase
 import devs.org.calculator.databinding.ActivityCalculationHistoryBinding
 import devs.org.calculator.utils.DialogUtil
+import devs.org.calculator.utils.TelegramAnimations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -56,6 +57,7 @@ class CalculationHistoryActivity : BaseCalculatorActivity() {
         }
         binding.historyRecyclerView.apply {
             layoutManager = LinearLayoutManager(this@CalculationHistoryActivity)
+            itemAnimator = TelegramAnimations.createTelegramItemAnimator()
             adapter = historyAdapter
         }
     }
@@ -64,11 +66,11 @@ class CalculationHistoryActivity : BaseCalculatorActivity() {
         lifecycleScope.launch {
             historyDao.getAllHistory().collectLatest { history ->
                 if (history.isEmpty()) {
-                    binding.emptyState.visibility = View.VISIBLE
-                    binding.historyRecyclerView.visibility = View.GONE
+                    TelegramAnimations.showViewAnimated(binding.emptyState, duration = 240L, translateYDp = 10f)
+                    TelegramAnimations.hideViewAnimated(binding.historyRecyclerView, duration = 150L, translateYDp = 0f)
                 } else {
-                    binding.emptyState.visibility = View.GONE
-                    binding.historyRecyclerView.visibility = View.VISIBLE
+                    TelegramAnimations.hideViewAnimated(binding.emptyState, duration = 150L, translateYDp = 0f)
+                    TelegramAnimations.showViewAnimated(binding.historyRecyclerView, duration = 240L, translateYDp = 8f)
                     historyAdapter.submitList(history)
                 }
             }

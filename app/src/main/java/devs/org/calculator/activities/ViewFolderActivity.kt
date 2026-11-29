@@ -55,6 +55,8 @@ import devs.org.calculator.utils.FileManager.Companion.HIDDEN_DIR
 import devs.org.calculator.utils.FolderManager
 import devs.org.calculator.utils.PrefsUtil
 import devs.org.calculator.utils.SecurityUtils
+import devs.org.calculator.utils.TelegramAnimations
+import devs.org.calculator.utils.VaultMetadataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -448,6 +450,7 @@ class ViewFolderActivity : BaseActivity() {
             submitList(files)
         }
 
+        binding.recyclerView.itemAnimator = TelegramAnimations.createTelegramItemAnimator()
         binding.recyclerView.adapter = fileAdapter
         binding.swipeLayout.visibility = View.VISIBLE
         binding.noItems.visibility = View.GONE
@@ -1045,6 +1048,7 @@ class ViewFolderActivity : BaseActivity() {
                 selectedFiles.forEach { file ->
                     try {
                         val hiddenFile = fileAdapter?.hiddenFileRepository?.getHiddenFileByPath(file.absolutePath)
+                        val originMeta = VaultMetadataStore.getMetadata(file)
                         val headerMeta = if (file.name.endsWith(ENCRYPTED_EXTENSION)) {
                             SecurityUtils.readMetadataFromEncryptedFile(this@ViewFolderActivity, file)
                         } else null
@@ -1052,7 +1056,7 @@ class ViewFolderActivity : BaseActivity() {
 
                         if (isEncrypted) {
                             val originalExtension = hiddenFile?.originalExtension ?: headerMeta?.originalExtension ?: ".jpg"
-                            val originalName = headerMeta?.originalFileName
+                            val originalName = headerMeta?.originalFileName ?: originMeta?.originalName
                             val decryptedFile = if (originalName != null && originalName.isNotEmpty()) {
                                 File(file.parentFile, originalName)
                             } else {
@@ -1063,11 +1067,12 @@ class ViewFolderActivity : BaseActivity() {
                                 if (decryptedFile.exists() && decryptedFile.length() > 0) {
                                     val fileUri = FileManager.FileManager().getContentUriImage(this@ViewFolderActivity, decryptedFile)
                                     if (fileUri != null) {
-                                        val result = fileManager.copyFileToNormalDir(fileUri)
+                                        val result = fileManager.copyFileToNormalDir(fileUri, originalName, originMeta?.originalPath)
                                         if (result != null) {
                                             hiddenFile?.let {
                                                 fileAdapter?.hiddenFileRepository?.deleteHiddenFile(it)
                                             }
+                                            VaultMetadataStore.removeMetadata(file)
                                             file.delete()
                                             decryptedFile.delete()
                                             unhiddenFiles.add(file)
@@ -1092,11 +1097,12 @@ class ViewFolderActivity : BaseActivity() {
                         } else {
                             val fileUri = FileManager.FileManager().getContentUriImage(this@ViewFolderActivity, file)
                             if (fileUri != null) {
-                                val result = fileManager.copyFileToNormalDir(fileUri)
+                                val result = fileManager.copyFileToNormalDir(fileUri, originMeta?.originalName, originMeta?.originalPath)
                                 if (result != null) {
                                     hiddenFile?.let {
                                         fileAdapter?.hiddenFileRepository?.deleteHiddenFile(it)
                                     }
+                                    VaultMetadataStore.removeMetadata(file)
                                     file.delete()
                                     unhiddenFiles.add(file)
                                 } else {
@@ -1204,6 +1210,7 @@ class ViewFolderActivity : BaseActivity() {
                 try {
                     val newFile = File(destinationFolder, file.name)
                     file.copyTo(newFile, overwrite = true)
+                    VaultMetadataStore.renameKey(file, newFile)
 
                     val hiddenFile = fileAdapter?.hiddenFileRepository?.getHiddenFileByPath(file.absolutePath)
                     hiddenFile?.let {
@@ -1242,6 +1249,7 @@ class ViewFolderActivity : BaseActivity() {
                 try {
                     val newFile = File(destinationFolder, file.name)
                     file.copyTo(newFile, overwrite = true)
+                    VaultMetadataStore.renameKey(file, newFile)
 
                     val hiddenFile = fileAdapter?.hiddenFileRepository?.getHiddenFileByPath(file.absolutePath)
                     hiddenFile?.let {

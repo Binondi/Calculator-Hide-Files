@@ -12,16 +12,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import devs.org.calculator.R
 import devs.org.calculator.database.AppDatabase
 import devs.org.calculator.database.HiddenFileRepository
 import devs.org.calculator.databinding.ActivitySettingsBinding
+import devs.org.calculator.databinding.BottomSheetProFeaturesBinding
 import devs.org.calculator.databinding.MigrationProgressDialogBinding
 import devs.org.calculator.utils.DialogUtil
 import devs.org.calculator.utils.FileManager
 import devs.org.calculator.utils.PrefsUtil
 import devs.org.calculator.utils.SecurityUtils
+import devs.org.calculator.utils.TelegramAnimations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -211,13 +215,52 @@ class SettingsActivity : BaseActivity() {
             DialogUtil.showDonateBottomSheet(this)
         }
 
-        binding.layoutCalenVault.setOnClickListener {
-            DialogUtil.showCalenVaultPromoBottomSheet(this, showNeverShowAgain = false)
-        }
-
         binding.layoutHideFileAction.setOnClickListener {
             showHideFileActionDialog()
         }
+
+        // Pro feature teaser cards -> show Pro Features Showcase bottom sheet
+        listOf(
+            binding.layoutProLicense,
+            binding.layoutDecoyVault,
+            binding.layoutStealthTrigger,
+            binding.layoutIntruderLog,
+            binding.layoutPasswordManager,
+            binding.layoutAppDisguise,
+            binding.layoutSecretTrash,
+            binding.layoutExportBackup,
+            binding.layoutImportBackup
+        ).forEach { view ->
+            view.setOnClickListener {
+                showProFeaturesShowcaseSheet()
+            }
+        }
+    }
+
+    private fun showProFeaturesShowcaseSheet() {
+        if (isFinishing || isDestroyed) return
+        val sheet = BottomSheetDialog(this)
+        sheet.setOnShowListener {
+            val bottomSheet = sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+            bottomSheet?.let {
+                val behavior = BottomSheetBehavior.from(it)
+                behavior.state = BottomSheetBehavior.STATE_EXPANDED
+                behavior.skipCollapsed = true
+            }
+        }
+        val b = BottomSheetProFeaturesBinding.inflate(layoutInflater)
+        sheet.setContentView(b.root)
+
+        TelegramAnimations.applyPressBounce(b.btnGetPro, 0.94f)
+        b.btnGetPro.setOnClickListener {
+            sheet.dismiss()
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://calculatorhideapp.vercel.app/pro.html")))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not open browser", Toast.LENGTH_SHORT).show()
+            }
+        }
+        sheet.show()
     }
 
     private fun showHideFileActionDialog() {
@@ -269,6 +312,30 @@ class SettingsActivity : BaseActivity() {
             PrefsUtil.HIDE_ACTION_MOVE -> getString(R.string.hide_file_action_move)
             PrefsUtil.HIDE_ACTION_COPY -> getString(R.string.hide_file_action_copy)
             else -> getString(R.string.hide_file_action_ask)
+        }
+
+        // Show Pro teaser cards in Vault Settings
+        binding.cardProLicense.visibility = View.VISIBLE
+        listOf(
+            binding.proWrapDecoy,
+            binding.proWrapStealth,
+            binding.proWrapIntruder,
+            binding.proWrapPasswords,
+            binding.proWrapDisguise,
+            binding.proWrapTrash,
+            binding.proWrapExport,
+            binding.proWrapImport
+        ).forEach { it.visibility = View.VISIBLE }
+
+        // Hide Migrate Encryption if there are no legacy files to migrate
+        val hiddenDir = File(Environment.getExternalStorageDirectory(), FileManager.HIDDEN_DIR)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val hasLegacy = SecurityUtils.findLegacyFiles(hiddenDir).isNotEmpty()
+            withContext(Dispatchers.Main) {
+                val vis = if (hasLegacy) View.VISIBLE else View.GONE
+                binding.dividerMigrateEncryption.visibility = vis
+                binding.migrateEncryptionLayout.visibility = vis
+            }
         }
     }
 }

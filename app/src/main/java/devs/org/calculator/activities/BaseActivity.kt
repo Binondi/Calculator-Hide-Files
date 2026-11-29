@@ -1,6 +1,7 @@
 package devs.org.calculator.activities
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
@@ -9,6 +10,7 @@ import com.google.android.material.color.DynamicColors
 import devs.org.calculator.CalculatorApp
 import devs.org.calculator.utils.PrefsUtil
 import devs.org.calculator.utils.ShakeDetector
+import devs.org.calculator.utils.TelegramAnimations
 
 abstract class BaseActivity : AppCompatActivity() {
 
@@ -25,7 +27,25 @@ abstract class BaseActivity : AppCompatActivity() {
         }
         currentThemeModeAtStart = prefs.getInt("theme_mode", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            TelegramAnimations.applyOpenActivityTransition(this)
+            TelegramAnimations.applyCloseActivityTransition(this)
+        }
         setupFlagSecure()
+    }
+
+    override fun startActivity(intent: Intent?, options: Bundle?) {
+        super.startActivity(intent, options)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            TelegramAnimations.applyOpenActivityTransition(this)
+        }
+    }
+
+    override fun finish() {
+        super.finish()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            TelegramAnimations.applyCloseActivityTransition(this)
+        }
     }
 
     override fun onResume() {

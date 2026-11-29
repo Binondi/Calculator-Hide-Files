@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="disguise_notes_bg">#FFE082</color>
+    <color name="disguise_weather_bg">#168CFF</color>
+    <color name="disguise_calendar_bg">#621CDB</color>
+    <color name="disguise_converter_bg">#A9F2CC</color>
+</resources>
+

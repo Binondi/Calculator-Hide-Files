@@ -46,7 +46,9 @@ class FolderManager {
 
     fun getFilesInFolder(folder: File): List<File> {
         return if (folder.exists() && folder.isDirectory) {
-            folder.listFiles()?.filter { it.isFile && it.name != ".nomedia" } ?: emptyList()
+            folder.listFiles()?.filter {
+                it.isFile && it.name != ".nomedia" && it.name != VaultMetadataStore.META_FILE_NAME
+            } ?: emptyList()
         } else {
             emptyList()
         }

@@ -30,6 +30,7 @@ import devs.org.calculator.utils.FileManager.Companion.HIDDEN_DIR
 import devs.org.calculator.utils.FolderManager
 import devs.org.calculator.utils.PrefsUtil
 import devs.org.calculator.utils.SecurityUtils
+import devs.org.calculator.utils.TelegramAnimations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,18 +105,7 @@ class HiddenActivity : BaseActivity() {
     }
 
     private fun checkAndPromptPrompts() {
-        val prefs = PrefsUtil(this)
-        if (!prefs.hasSeenShakeAnnouncement()) {
-            mainHandler.postDelayed({
-                if (!isFinishing && !isDestroyed) {
-                    DialogUtil.showShakeFeatureAnnouncement(this) {
-                        checkAndPromptDonate()
-                    }
-                }
-            }, 400)
-        } else {
-            checkAndPromptDonate()
-        }
+        checkAndPromptDonate()
     }
 
     private fun checkAndPromptDonate() {
@@ -168,6 +158,11 @@ class HiddenActivity : BaseActivity() {
     }
 
     private fun setupClickListeners() {
+        TelegramAnimations.applyPressBounce(binding.addNotes, 0.92f)
+        TelegramAnimations.applyPressBounce(binding.addFolder, 0.92f)
+        TelegramAnimations.applyPressBounce(binding.deleteSelected, 0.92f)
+        binding.recyclerView.itemAnimator = TelegramAnimations.createTelegramItemAnimator()
+
         binding.addNotes.setOnClickListener {
             startActivity(Intent(this, NotesActivity::class.java))
         }

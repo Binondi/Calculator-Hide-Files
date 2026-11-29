@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@interpolator/telegram_decelerate"
+    android:shareInterpolator="true">
+    <translate
+        android:duration="220"
+        android:fromYDelta="0%"
+        android:toYDelta="18%p" />
+    <alpha
+        android:duration="180"
+        android:fromAlpha="1.0"
+        android:toAlpha="0.0" />
+</set>

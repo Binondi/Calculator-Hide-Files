@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import devs.org.calculator.R
+import devs.org.calculator.utils.TelegramAnimations
 import java.io.File
 
 class ListFolderAdapter(
@@ -20,16 +21,26 @@ class ListFolderAdapter(
 
     private val selectedItems = mutableSetOf<Int>()
     private var isSelectionMode = false
+    private var lastAnimatedPosition = -1
 
     inner class FolderViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val folderNameTextView: TextView = itemView.findViewById(R.id.folderName)
-
+        private val selectedView: View? = itemView.findViewById(R.id.selected)
         private val selectedLayer: View = itemView.findViewById(R.id.selectedLayer)
+        private val cardView: com.google.android.material.card.MaterialCardView? = itemView.findViewById(R.id.cardView)
 
         fun bind(folder: File, onFolderClick: (File) -> Unit, onFolderLongClick: (File) -> Unit, isSelected: Boolean) {
             folderNameTextView.text = folder.name
 
-            selectedLayer.visibility = if (isSelected) View.VISIBLE else View.GONE
+            TelegramAnimations.animateSelectionState(
+                badgeView = selectedView,
+                overlayView = selectedLayer,
+                isSelected = isSelected,
+                animate = true,
+                overlayTargetAlpha = 0.12f,
+                cardView = cardView,
+                selectedScale = 0.98f
+            )
 
             itemView.setOnClickListener { 
                 if (isSelectionMode) {
@@ -75,12 +86,14 @@ class ListFolderAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FolderViewHolder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_folder_list_style, parent, false)
+        TelegramAnimations.applyPressBounce(view, 0.97f)
         return FolderViewHolder(view)
     }
 
     override fun onBindViewHolder(holder: FolderViewHolder, position: Int) {
         val folder = getItem(position)
         holder.bind(folder, onFolderClick, onFolderLongClick, selectedItems.contains(position))
+        lastAnimatedPosition = TelegramAnimations.animateRecyclerItemEntrance(holder.itemView, position, lastAnimatedPosition)
     }
 
     fun getSelectedItems(): List<File> {

@@ -191,10 +191,6 @@ class MainActivity : BaseCalculatorActivity(), DialogActionsCallback, DialogUtil
                     startActivity(Intent(this, CalculatorSettingsActivity::class.java))
                     true
                 }
-                R.id.about -> {
-                    startActivity(Intent(this, AboutActivity::class.java))
-                    true
-                }
                 else -> false
             }
         }
@@ -251,18 +247,6 @@ class MainActivity : BaseCalculatorActivity(), DialogActionsCallback, DialogUtil
         } else {
             binding.tabLayout.getTabAt(0)?.select()
             showStandardKeypad(savePref = false)
-        }
-
-        checkAndPromptCalenVaultPromo()
-    }
-
-    private fun checkAndPromptCalenVaultPromo() {
-        if (!prefs.hasSeenCalenVaultPromoNeverShowAgain() && prefs.hasPassword()) {
-            Handler(Looper.getMainLooper()).postDelayed({
-                if (!isFinishing && !isDestroyed && !prefs.hasSeenCalenVaultPromoNeverShowAgain()) {
-                    DialogUtil.showCalenVaultPromoBottomSheet(this, showNeverShowAgain = true)
-                }
-            }, 800)
         }
     }
 

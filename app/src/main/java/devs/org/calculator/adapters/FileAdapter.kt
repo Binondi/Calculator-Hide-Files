@@ -36,8 +36,12 @@ import devs.org.calculator.utils.FolderManager
 import devs.org.calculator.utils.SecurityUtils
 import devs.org.calculator.utils.SecurityUtils.getDecryptedPreviewFile
 import devs.org.calculator.utils.SecurityUtils.getUriForPreviewFile
+import devs.org.calculator.utils.TelegramAnimations
+import devs.org.calculator.utils.VaultMetadataStore
 import devs.org.calculator.utils.expandFully
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -59,6 +63,9 @@ class FileAdapter(
     private var isSelectionMode = false
     private val fileExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var lastAnimatedPosition = -1
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val previewDispatcher = Dispatchers.IO.limitedParallelism(3)
 
     fun updateViewSettings(showFileName: Boolean, cornerRadius: Int) {
         this.showFileName = showFileName
@@ -84,11 +91,18 @@ class FileAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FilesViewHolder {
         val binding = ListItemFileBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        TelegramAnimations.applyPressBounce(binding.root, 0.95f)
         return FilesViewHolder(binding)
     }
 
     override fun onBindViewHolder(holder: FilesViewHolder, position: Int) {
         holder.bind(getItem(position))
+        lastAnimatedPosition = TelegramAnimations.animateRecyclerItemEntrance(holder.itemView, position, lastAnimatedPosition)
+    }
+
+    override fun onViewRecycled(holder: FilesViewHolder) {
+        super.onViewRecycled(holder)
+        holder.resetAnimations()
     }
 
     override fun onBindViewHolder(holder: FilesViewHolder, position: Int, payloads: MutableList<Any>) {
@@ -107,6 +121,7 @@ class FileAdapter(
         RecyclerView.ViewHolder(binding.root) {
 
         private var currentFilePath: String? = null
+        private var bindJob: Job? = null
 
         fun updateViewSettingsOnly() {
             binding.cardView.radius = TypedValue.applyDimension(
@@ -118,64 +133,87 @@ class FileAdapter(
             binding.shade.visibility = if (showFileName) View.VISIBLE else View.GONE
         }
 
+        fun resetAnimations() {
+            bindJob?.cancel()
+            binding.root.animate().cancel()
+            binding.root.scaleX = 1f
+            binding.root.scaleY = 1f
+            binding.cardView.animate().cancel()
+            binding.cardView.scaleX = 1f
+            binding.cardView.scaleY = 1f
+        }
+
         @SuppressLint("FileEndsWithExt")
         fun bind(file: File) {
             val position = bindingAdapterPosition
 
+            binding.root.animate().cancel()
+            binding.root.scaleX = 1f
+            binding.root.scaleY = 1f
+            binding.cardView.animate().cancel()
             updateViewSettingsOnly()
-            
+
             if (currentFilePath == file.absolutePath) {
-                updateSelectionUI(selectedItems.contains(position))
+                updateSelectionUI(selectedItems.contains(position), animate = false)
                 return
             }
+            bindJob?.cancel()
             currentFilePath = file.absolutePath
 
             // Reset state
+            binding.fileIconImageView.setPadding(0, 0, 0, 0)
             binding.fileIconImageView.setImageDrawable(null)
             binding.videoPlay.visibility = View.GONE
             binding.loadingProgress.visibility = View.VISIBLE
-            
-            lifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
+            updateSelectionUI(selectedItems.contains(position), animate = false)
+
+            bindJob = lifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
                 try {
-                    var currentFileData = withContext(Dispatchers.IO) {
-                        hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
-                    }
+                    val resolved = withContext(Dispatchers.IO) {
+                        var currentFileData = hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
+                        val isEncExt = file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)
+                        var isEncryptedFileWithoutKey = false
 
-                    if (currentFileData == null && file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)) {
-                        val headerMeta = withContext(Dispatchers.IO) {
-                            SecurityUtils.readMetadataFromEncryptedFile(context, file)
-                        }
-                        if (headerMeta != null) {
-                            val newEntity = HiddenFileEntity(
-                                filePath = file.absolutePath,
-                                fileName = headerMeta.originalFileName,
-                                encryptedFileName = file.name,
-                                fileType = headerMeta.fileType,
-                                originalExtension = headerMeta.originalExtension,
-                                isEncrypted = true
-                            )
-                            withContext(Dispatchers.IO) {
-                                hiddenFileRepository.insertHiddenFile(newEntity)
+                        if (isEncExt) {
+                            val isNewFmt = SecurityUtils.isNewFormat(file)
+                            val headerMeta = if (currentFileData == null || isNewFmt) {
+                                SecurityUtils.readMetadataFromEncryptedFile(context, file)
+                            } else {
+                                null
                             }
-                            currentFileData = newEntity
+
+                            if (currentFileData == null && headerMeta != null) {
+                                val newEntity = HiddenFileEntity(
+                                    filePath = file.absolutePath,
+                                    fileName = headerMeta.originalFileName,
+                                    encryptedFileName = file.name,
+                                    fileType = headerMeta.fileType,
+                                    originalExtension = headerMeta.originalExtension,
+                                    isEncrypted = true
+                                )
+                                hiddenFileRepository.insertHiddenFile(newEntity)
+                                currentFileData = newEntity
+                            }
+
+                            if (isNewFmt && headerMeta == null) {
+                                isEncryptedFileWithoutKey = true
+                            }
                         }
+
+                        val currentFileType = currentFileData?.fileType
+                            ?: FileManager(context, lifecycleOwner).getFileType(file)
+                        val isCurrentFileEncrypted =
+                            currentFileData?.isEncrypted ?: (file.extension == "enc")
+                        val originName = VaultMetadataStore.getMetadata(file)?.originalName
+
+                        Triple(currentFileData, currentFileType, Triple(isCurrentFileEncrypted, isEncryptedFileWithoutKey, originName))
                     }
 
-                    val isEncryptedFileWithoutKey = if (file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)) {
-                        if (SecurityUtils.isNewFormat(file)) {
-                            SecurityUtils.readMetadataFromEncryptedFile(context, file) == null
-                        } else {
-                            false
-                        }
-                    } else {
-                        false
-                    }
+                    if (currentFilePath != file.absolutePath) return@launch
 
-                    val currentFileType = currentFileData?.fileType
-                        ?: FileManager(context, lifecycleOwner).getFileType(file)
-
-                    val isCurrentFileEncrypted =
-                        currentFileData?.isEncrypted ?: (file.extension == "enc")
+                    val currentFileData = resolved.first
+                    val currentFileType = resolved.second
+                    val (isCurrentFileEncrypted, isEncryptedFileWithoutKey, originName) = resolved.third
 
                     setupClickListeners(file, currentFileType, isEncryptedFileWithoutKey)
                     setupDisplay(file, currentFileType, isCurrentFileEncrypted, currentFileData, isEncryptedFileWithoutKey)
@@ -183,9 +221,9 @@ class FileAdapter(
                     binding.fileNameTextView.text = if (isEncryptedFileWithoutKey) {
                         context.getString(R.string.set_key_to_view_file)
                     } else if (isCurrentFileEncrypted) {
-                        currentFileData?.fileName ?: file.name
+                        currentFileData?.fileName ?: originName ?: file.name
                     } else {
-                        file.name
+                        originName ?: file.name
                     }
                     binding.fileNameTextView.visibility =
                         if (showFileName || isEncryptedFileWithoutKey) View.VISIBLE else View.GONE
@@ -277,7 +315,7 @@ class FileAdapter(
             binding.loadingProgress.visibility = View.VISIBLE
             binding.fileIconImageView.setImageDrawable(null)
 
-            val uri: Uri? = withContext(Dispatchers.IO) {
+            val uri: Uri? = withContext(previewDispatcher) {
                 try {
                     val decryptedFile = getDecryptedPreviewFile(context, metadata)
                     if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
@@ -316,9 +354,16 @@ class FileAdapter(
             binding.fileIconImageView.setImageResource(R.drawable.encrypted)
         }
 
-        private fun updateSelectionUI(isSelected: Boolean) {
-            binding.selectedLayer.visibility = if (isSelected) View.VISIBLE else View.GONE
-            binding.selected.visibility = if (isSelected) View.VISIBLE else View.GONE
+        private fun updateSelectionUI(isSelected: Boolean, animate: Boolean = true) {
+            TelegramAnimations.animateSelectionState(
+                badgeView = binding.selected,
+                overlayView = binding.selectedLayer,
+                isSelected = isSelected,
+                animate = animate,
+                overlayTargetAlpha = 0.18f,
+                cardView = binding.cardView,
+                selectedScale = 0.93f
+            )
         }
 
         private fun openFile(file: File, fileType: FileManager.FileType) {
@@ -493,7 +538,7 @@ class FileAdapter(
             try {
                 val uri = FileProvider.getUriForFile(
                     context,
-                    "devs.org.calculator.fileprovider",
+                    "${context.packageName}.fileprovider",
                     file
                 )
                 val mimeType = MimeTypeMap.getSingleton()

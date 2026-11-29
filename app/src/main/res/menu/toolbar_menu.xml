@@ -11,9 +11,4 @@
         android:title="@string/settings"
         app:showAsAction="always"
         android:icon="@drawable/ic_settings"/>
-    <item
-        android:id="@+id/about"
-        android:title="@string/about"
-        app:showAsAction="always"
-        android:icon="@drawable/ic_info"/>
 </menu>

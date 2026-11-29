@@ -151,6 +151,11 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
             mediaScanIntent.data = Uri.fromFile(targetDir)
             context.sendBroadcast(mediaScanIntent)
 
+            val fileNameHelper = FileName(context)
+            val originalName = fileNameHelper.getFileNameFromUri(uri) ?: targetFile.name
+            val originalPath = fileNameHelper.getOriginalPathFromUri(uri)
+            VaultMetadataStore.saveMetadata(targetFile, originalName, originalPath)
+
             if (deleteOriginal) {
                 lifecycleOwner.lifecycleScope.launch {
                     deletePhotoFromExternalStorage(uri)
@@ -162,20 +167,40 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
             null
         }
     }
-    fun copyFileToNormalDir(uri: Uri): File? {
+    fun copyFileToNormalDir(
+        uri: Uri,
+        originalName: String? = null,
+        originalPath: String? = null
+    ): File? {
         return try {
             val contentResolver = context.contentResolver
 
-            // Get the target directory
-            val targetDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val originalParent = originalPath
+                ?.takeIf { it.isNotBlank() }
+                ?.let { File(it).parentFile }
+                ?.takeIf { it.exists() || it.mkdirs() }
+
+            val targetDir = originalParent
+                ?: Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             targetDir.mkdirs()
 
-            // Create target file
             val mimeType = contentResolver.getType(uri)
-            val extension = MimeTypeMap.getSingleton()
-                .getExtensionFromMimeType(mimeType) ?: ""
-            val fileName = "${System.currentTimeMillis()}.${extension}"
-            val targetFile = File(targetDir, fileName)
+            val fallbackExt = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: ""
+            val desiredName = originalName?.takeIf { it.isNotBlank() }
+                ?: originalPath?.takeIf { it.isNotBlank() }?.let { File(it).name }
+                ?: if (fallbackExt.isNotEmpty()) "${System.currentTimeMillis()}.$fallbackExt" else "${System.currentTimeMillis()}"
+
+            var targetFile = File(targetDir, desiredName)
+            if (targetFile.exists()) {
+                val base = targetFile.nameWithoutExtension
+                val ext = targetFile.extension
+                var counter = 1
+                while (targetFile.exists()) {
+                    val numbered = if (ext.isNotEmpty()) "${base}_$counter.$ext" else "${base}_$counter"
+                    targetFile = File(targetDir, numbered)
+                    counter++
+                }
+            }
 
             // Copy file using DocumentFile
             contentResolver.openInputStream(uri)?.use { input ->
@@ -271,6 +296,45 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
             }
 
             return fileName
+        }
+
+        fun getOriginalPathFromUri(uri: Uri): String? {
+            if (uri.scheme == "file") {
+                return uri.path
+            }
+            if (uri.scheme != "content") return null
+
+            return try {
+                val projection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    arrayOf(
+                        MediaStore.MediaColumns.DATA,
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        MediaStore.MediaColumns.DISPLAY_NAME
+                    )
+                } else {
+                    arrayOf(MediaStore.MediaColumns.DATA)
+                }
+                context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                    if (!cursor.moveToFirst()) return null
+                    val dataIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+                    if (dataIdx != -1) {
+                        val dataPath = cursor.getString(dataIdx)
+                        if (!dataPath.isNullOrBlank()) return dataPath
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val relIdx = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+                        val nameIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                        val rel = if (relIdx != -1) cursor.getString(relIdx) else null
+                        val name = if (nameIdx != -1) cursor.getString(nameIdx) else null
+                        if (!rel.isNullOrBlank() && !name.isNullOrBlank()) {
+                            return File(Environment.getExternalStorageDirectory(), "$rel$name").absolutePath
+                        }
+                    }
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
         }
 
     }
@@ -397,6 +461,7 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
                     )
                     if (SecurityUtils.encryptFile(context, file, encryptedFile, metadata)) {
                         if (encryptedFile.exists()) {
+                            VaultMetadataStore.renameKey(file, encryptedFile)
                             if (hiddenFile == null){
                                 hiddenFileRepository.insertHiddenFile(
                                     HiddenFileEntity(
@@ -491,6 +556,7 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
                         }
                         if (SecurityUtils.decryptFile(context, file, decryptedFile)) {
                             if (decryptedFile.exists() && decryptedFile.length() > 0) {
+                                VaultMetadataStore.renameKey(file, decryptedFile)
                                 if (hiddenFile != null) {
                                     hiddenFileRepository.updateEncryptionStatus(
                                         filePath = file.absolutePath,

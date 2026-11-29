@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="52"
+    android:viewportHeight="52">
+    <group
+        android:translateX="13.75"
+        android:translateY="14.0">
+        <!-- Vertical ruler with tick cutouts -->
+        <path
+            android:fillColor="#004D40"
+            android:fillType="evenOdd"
+            android:pathData="M4.2,3 H7.3 A1.2,1.2 0 0,1 8.5,4.2 V19.8 A1.2,1.2 0 0,1 7.3,21 H4.2 A1.2,1.2 0 0,1 3,19.8 V4.2 A1.2,1.2 0 0,1 4.2,3 Z M5.8,7.2 H8.5 V8.6 H5.8 Z M5.0,11.3 H8.5 V12.7 H5.0 Z M5.8,15.4 H8.5 V16.8 H5.8 Z" />
+        <!-- Top right-pointing conversion arrow -->
+        <path
+            android:fillColor="#004D40"
+            android:pathData="M10.5,7.8 H17.2 V5.3 L21.5,8.8 L17.2,12.3 V9.8 H10.5 Z" />
+        <!-- Bottom left-pointing conversion arrow -->
+        <path
+            android:fillColor="#00796B"
+            android:pathData="M21.5,14.2 H14.8 V11.7 L10.5,15.2 L14.8,18.7 V16.2 H21.5 Z" />
+    </group>
+</vector>
