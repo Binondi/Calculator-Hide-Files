@@ -37,7 +37,7 @@ class FolderManager {
     fun getFoldersInDirectory(directory: File): List<File> {
         return if (directory.exists() && directory.isDirectory) {
             directory.listFiles()?.filter { 
-                it.isDirectory && it.name != ".nomedia" && it.name != FileManager.NOTES_DIR 
+                it.isDirectory && !it.name.startsWith(".") && it.name != FileManager.NOTES_DIR 
             } ?: emptyList()
         } else {
             emptyList()
