@@ -14,14 +14,17 @@ RepoType: git
 Repo: https://github.com/Binondi/Calculator-Hide-Files
 
 Builds:
-  - versionName: 2.1.4
-    versionCode: 19
-    commit: v2.1.4
+  - versionName: 2.1.5
+    versionCode: 21
+    commit: v2.1.5
     subdir: app
     gradle:
       - yes
 
+AllowedAPKSigningKeys: 1b6a72f8e4c73a7efde023fe9d9f7740cc00534375713d66232d7e4352999b7f
+Binaries: https://github.com/Binondi/Calculator-Hide-Files/releases/download/v%v/app-release.apk
+
 AutoUpdateMode: Version v%v
 UpdateCheckMode: Tags
-CurrentVersion: 2.1.4
-CurrentVersionCode: 19
+CurrentVersion: 2.1.5
+CurrentVersionCode: 21
