@@ -11,11 +11,14 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import devs.org.calculator.R
 import devs.org.calculator.databinding.ActivityNotesBinding
 import devs.org.calculator.databinding.ItemNoteBinding
 import devs.org.calculator.utils.DialogUtil
 import devs.org.calculator.utils.FileManager
+import devs.org.calculator.utils.PrefsUtil
+import devs.org.calculator.utils.SortPrefsHelper
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
@@ -58,6 +61,46 @@ class NotesActivity : BaseActivity() {
         binding.toolBar.setNavigationOnClickListener {
             finish()
         }
+        binding.toolBar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.action_notes_filter) {
+                showNotesFilterDropdown()
+                true
+            } else false
+        }
+    }
+
+    private fun showNotesFilterDropdown() {
+        val prefs = PrefsUtil(this)
+        val anchor = binding.toolBar.findViewById<View>(R.id.action_notes_filter) ?: binding.toolBar
+        SortPrefsHelper.showFilterDropdown(
+            context = this,
+            anchor = anchor,
+            isList = prefs.getBoolean(SortPrefsHelper.KEY_NOTES_IS_LIST, true),
+            currentSort = prefs.getString(SortPrefsHelper.KEY_NOTES_SORT, SortPrefsHelper.SORT_DATE_DESC),
+            sortOptions = listOf(
+                SortPrefsHelper.SORT_DATE_DESC to "Date (Newest)",
+                SortPrefsHelper.SORT_DATE_ASC to "Date (Oldest)",
+                SortPrefsHelper.SORT_NAME_ASC to "Title (A–Z)",
+                SortPrefsHelper.SORT_NAME_DESC to "Title (Z–A)"
+            ),
+            onViewModeChanged = { newIsList ->
+                prefs.setBoolean(SortPrefsHelper.KEY_NOTES_IS_LIST, newIsList)
+                applyNotesLayoutManager()
+            },
+            onSortChanged = { newSort ->
+                prefs.setString(SortPrefsHelper.KEY_NOTES_SORT, newSort)
+                refreshNotes()
+            }
+        )
+    }
+
+    private fun applyNotesLayoutManager() {
+        val isList = PrefsUtil(this).getBoolean(SortPrefsHelper.KEY_NOTES_IS_LIST, true)
+        binding.notesRecyclerView.layoutManager = if (isList) {
+            LinearLayoutManager(this@NotesActivity)
+        } else {
+            StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL)
+        }
     }
 
     private fun setupRecyclerView() {
@@ -70,13 +113,14 @@ class NotesActivity : BaseActivity() {
             onNoteLongClick = { showDeleteConfirmDialog(it) }
         )
         binding.notesRecyclerView.apply {
-            layoutManager = LinearLayoutManager(this@NotesActivity)
             adapter = notesAdapter
         }
+        applyNotesLayoutManager()
     }
 
     private fun refreshNotes() {
-        val notes = notesDir.listFiles()?.filter { it.extension == "txt" }?.sortedByDescending { it.lastModified() } ?: emptyList()
+        val rawNotes = notesDir.listFiles()?.filter { it.extension == "txt" } ?: emptyList()
+        val notes = SortPrefsHelper.sortNotes(this, rawNotes)
         if (notes.isEmpty()) {
             binding.emptyNotesState.visibility = View.VISIBLE
             binding.notesRecyclerView.visibility = View.GONE

@@ -141,7 +141,7 @@ class HiddenActivity : BaseActivity() {
                     true
                 }
                 R.id.list -> {
-                    toggleOrientation()
+                    showFolderFilterDropdown()
                     true
                 }
                 else -> false
@@ -150,11 +150,34 @@ class HiddenActivity : BaseActivity() {
         updateToolbarMenu()
     }
 
-    private fun toggleOrientation() {
-        val currentIsList = PrefsUtil(this).getBoolean("isList", false)
-        val newIsList = !currentIsList
-        PrefsUtil(this).setBoolean("isList", newIsList)
-        refreshCurrentView()
+    private fun showFolderFilterDropdown() {
+        val prefs = PrefsUtil(this)
+        val anchor = binding.toolBar.findViewById<View>(R.id.list) ?: binding.toolBar
+        devs.org.calculator.utils.SortPrefsHelper.showFilterDropdown(
+            context = this,
+            anchor = anchor,
+            isList = prefs.getBoolean("isList", false),
+            currentSort = prefs.getString(
+                devs.org.calculator.utils.SortPrefsHelper.KEY_FOLDER_SORT,
+                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_ASC
+            ),
+            sortOptions = listOf(
+                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_ASC to "Name (A–Z)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_DESC to "Name (Z–A)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_DATE_DESC to "Date Created (Newest)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_DATE_ASC to "Date Created (Oldest)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_ITEMS_DESC to "Items (Most)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_ITEMS_ASC to "Items (Least)"
+            ),
+            onViewModeChanged = { newIsList ->
+                prefs.setBoolean("isList", newIsList)
+                refreshCurrentView()
+            },
+            onSortChanged = { newSort ->
+                prefs.setString(devs.org.calculator.utils.SortPrefsHelper.KEY_FOLDER_SORT, newSort)
+                refreshCurrentView()
+            }
+        )
     }
 
     private fun setupClickListeners() {
@@ -178,14 +201,9 @@ class HiddenActivity : BaseActivity() {
 
     private fun refreshCurrentView() {
         val isList = PrefsUtil(this).getBoolean("isList", false)
-        val listMenuItem = binding.toolBar.menu.findItem(R.id.list)
         if (isList) {
-            listMenuItem?.setIcon(R.drawable.ic_grid)
-            listMenuItem?.setTitle(R.string.grid)
             listFoldersInHiddenDirectoryListStyle()
         } else {
-            listMenuItem?.setIcon(R.drawable.ic_list)
-            listMenuItem?.setTitle(R.string.list)
             listFoldersInHiddenDirectory()
         }
         updateToolbarMenu()
@@ -198,7 +216,10 @@ class HiddenActivity : BaseActivity() {
             }
 
             if (hiddenDir.exists() && hiddenDir.isDirectory) {
-                val folders = folderManager.getFoldersInDirectory(hiddenDir)
+                val folders = devs.org.calculator.utils.SortPrefsHelper.sortFolders(
+                    this,
+                    folderManager.getFoldersInDirectory(hiddenDir)
+                )
                 if (folders.isNotEmpty()) {
                     showFolderList(folders)
                 } else {
@@ -219,7 +240,10 @@ class HiddenActivity : BaseActivity() {
             }
 
             if (hiddenDir.exists() && hiddenDir.isDirectory) {
-                val folders = folderManager.getFoldersInDirectory(hiddenDir)
+                val folders = devs.org.calculator.utils.SortPrefsHelper.sortFolders(
+                    this,
+                    folderManager.getFoldersInDirectory(hiddenDir)
+                )
                 if (folders.isNotEmpty()) {
                     showFolderListStyle(folders)
                 } else {

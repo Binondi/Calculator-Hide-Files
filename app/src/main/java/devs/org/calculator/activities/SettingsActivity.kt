@@ -219,6 +219,10 @@ class SettingsActivity : BaseActivity() {
             showHideFileActionDialog()
         }
 
+        binding.layoutAppDisguise.setOnClickListener {
+            showDisguisePickerTeaseSheet()
+        }
+
         // Pro feature teaser cards -> show Pro Features Showcase bottom sheet
         listOf(
             binding.layoutProLicense,
@@ -226,7 +230,6 @@ class SettingsActivity : BaseActivity() {
             binding.layoutStealthTrigger,
             binding.layoutIntruderLog,
             binding.layoutPasswordManager,
-            binding.layoutAppDisguise,
             binding.layoutSecretTrash,
             binding.layoutExportBackup,
             binding.layoutImportBackup
@@ -235,6 +238,134 @@ class SettingsActivity : BaseActivity() {
                 showProFeaturesShowcaseSheet()
             }
         }
+    }
+
+    private data class TeaseDisguise(
+        val id: String,
+        val label: String,
+        val subtitle: String,
+        val howItWorks: String,
+        val vaultAccess: String,
+        val iconRes: Int,
+        val bgColorRes: Int,
+        val isActive: Boolean = false
+    )
+
+    private fun showDisguisePickerTeaseSheet() {
+        if (isFinishing || isDestroyed) return
+        val disguises = listOf(
+            TeaseDisguise(
+                id = "calc",
+                label = "Calculator",
+                subtitle = "Default scientific calculator",
+                howItWorks = "Keeps the default Calculator icon, app name, and working scientific calculator screen.",
+                vaultAccess = "• Enter your Vault PIN on the calculator keypad and press = to open your vault.",
+                iconRes = R.mipmap.ic_launcher,
+                bgColorRes = R.color.ic_launcher_background,
+                isActive = true
+            ),
+            TeaseDisguise(
+                id = "notes",
+                label = "Quick Notes",
+                subtitle = "Working notes & checklist app",
+                howItWorks = "Changes your launcher icon & app name to Quick Notes. Opening the app launches a real working Notes app.",
+                vaultAccess = "• Tap the search/secret trigger inside Quick Notes and enter your Vault PIN.",
+                iconRes = R.mipmap.ic_launcher_notes,
+                bgColorRes = R.color.disguise_notes_bg
+            ),
+            TeaseDisguise(
+                id = "weather",
+                label = "Weather",
+                subtitle = "Working weather forecast app",
+                howItWorks = "Changes your launcher icon & app name to Weather with live forecast UI.",
+                vaultAccess = "• Long-press the city header or temperature and enter your Vault PIN.",
+                iconRes = R.mipmap.ic_launcher_weather,
+                bgColorRes = R.color.disguise_weather_bg
+            ),
+            TeaseDisguise(
+                id = "calendar",
+                label = "Calendar",
+                subtitle = "Working monthly calendar app",
+                howItWorks = "Changes your launcher icon & app name to Calendar with monthly events view.",
+                vaultAccess = "• Long-press the month title and enter your Vault PIN.",
+                iconRes = R.mipmap.ic_launcher_calendar,
+                bgColorRes = R.color.disguise_calendar_bg
+            ),
+            TeaseDisguise(
+                id = "converter",
+                label = "Unit Converter",
+                subtitle = "Working unit & currency converter",
+                howItWorks = "Changes your launcher icon & app name to Unit Converter.",
+                vaultAccess = "• Enter your Vault PIN in the converter input and press =.",
+                iconRes = R.mipmap.ic_launcher_converter,
+                bgColorRes = R.color.disguise_converter_bg
+            )
+        )
+
+        val sheet = BottomSheetDialog(this)
+        val b = devs.org.calculator.databinding.BottomSheetDisguisePickerBinding.inflate(layoutInflater)
+        sheet.setContentView(b.root)
+
+        val primaryContainer = com.google.android.material.color.MaterialColors.getColor(
+            b.root, com.google.android.material.R.attr.colorPrimaryContainer
+        )
+        val onPrimaryContainer = com.google.android.material.color.MaterialColors.getColor(
+            b.root, com.google.android.material.R.attr.colorOnPrimaryContainer
+        )
+        val primary = com.google.android.material.color.MaterialColors.getColor(
+            b.root, androidx.appcompat.R.attr.colorPrimary
+        )
+
+        disguises.forEach { d ->
+            val item = devs.org.calculator.databinding.ItemDisguiseOptionBinding.inflate(
+                layoutInflater, b.disguiseOptionsContainer, false
+            )
+            item.iconBadge.setCardBackgroundColor(androidx.core.content.ContextCompat.getColor(this, d.bgColorRes))
+            item.ivOptionIcon.setImageResource(d.iconRes)
+            item.tvOptionTitle.text = d.label
+            item.tvOptionSubtitle.text = d.subtitle
+            item.activePill.visibility = if (d.isActive) View.VISIBLE else View.GONE
+            if (d.isActive) {
+                item.cardDisguiseOption.setCardBackgroundColor(primaryContainer)
+                item.cardDisguiseOption.strokeColor = primary
+                item.cardDisguiseOption.strokeWidth = (2 * resources.displayMetrics.density).toInt()
+                item.tvOptionTitle.setTextColor(onPrimaryContainer)
+                item.tvOptionSubtitle.setTextColor(onPrimaryContainer)
+            }
+            TelegramAnimations.applyPressBounce(item.cardDisguiseOption, 0.97f)
+            item.cardDisguiseOption.setOnClickListener {
+                sheet.dismiss()
+                showDisguisePreviewTeaseSheet(d)
+            }
+            b.disguiseOptionsContainer.addView(item.root)
+        }
+
+        b.btnClosePicker.setOnClickListener { sheet.dismiss() }
+        sheet.show()
+    }
+
+    private fun showDisguisePreviewTeaseSheet(d: TeaseDisguise) {
+        if (isFinishing || isDestroyed) return
+        val sheet = BottomSheetDialog(this)
+        val b = devs.org.calculator.databinding.BottomSheetDisguisePreviewBinding.inflate(layoutInflater)
+        sheet.setContentView(b.root)
+
+        b.ivDisguiseIcon.setImageResource(d.iconRes)
+        b.ivDisguiseIcon.imageTintList = null
+        b.tvDisguiseTitle.text = "${d.label} Disguise"
+        b.tvDisguiseSubtitle.text = "Launcher icon & name: ${d.label}"
+        b.tvHowItWorks.text = d.howItWorks
+        b.tvVaultAccessSteps.text = d.vaultAccess
+        b.btnApplyDisguise.text = if (d.isActive) "Keep ${d.label}" else "Apply Disguise"
+
+        b.btnCancelDisguise.setOnClickListener { sheet.dismiss() }
+        b.btnApplyDisguise.setOnClickListener {
+            sheet.dismiss()
+            if (!d.isActive) {
+                showProFeaturesShowcaseSheet()
+            }
+        }
+        sheet.show()
     }
 
     private fun showProFeaturesShowcaseSheet() {
@@ -255,7 +386,7 @@ class SettingsActivity : BaseActivity() {
         b.btnGetPro.setOnClickListener {
             sheet.dismiss()
             try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://calculatorhideapp.vercel.app/pro.html")))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://calculatorhideapp.vercel.app/pro")))
             } catch (_: Exception) {
                 Toast.makeText(this, "Could not open browser", Toast.LENGTH_SHORT).show()
             }
@@ -264,22 +395,20 @@ class SettingsActivity : BaseActivity() {
     }
 
     private fun showHideFileActionDialog() {
-        val items = arrayOf(
-            getString(R.string.hide_file_action_ask),
-            getString(R.string.hide_file_action_move),
-            getString(R.string.hide_file_action_copy)
+        val options = listOf(
+            getString(R.string.hide_file_action_ask) to "Prompt every time whether to delete or keep the original file",
+            getString(R.string.hide_file_action_move) to "Automatically delete the original file from gallery after hiding",
+            getString(R.string.hide_file_action_copy) to "Keep a copy of the original file in its original location"
         )
-        val currentAction = prefs.getHideFileAction()
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.hide_file_action_title))
-            .setSingleChoiceItems(items, currentAction) { dialog, which ->
-                prefs.setHideFileAction(which)
-                updateUI()
-                dialog.dismiss()
-            }
-            .setNegativeButton(getString(R.string.cancel), null)
-            .show()
+        DialogUtil(this).showOptionPickerBottomSheet(
+            title = getString(R.string.hide_file_action_title),
+            subtitle = "Choose what happens to the original file after hiding it",
+            options = options,
+            selectedIndex = prefs.getHideFileAction()
+        ) { which ->
+            prefs.setHideFileAction(which)
+            updateUI()
+        }
     }
 
     private fun enableScreenshotRestriction() {

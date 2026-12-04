@@ -130,9 +130,19 @@ class PreviewActivity : BaseActivity() {
 
     private fun loadFiles() {
         try {
-            val filesList = fileManager.getFilesInHiddenDirFromFolder(filetype, folder = folder)
+            val filesList = devs.org.calculator.utils.SortPrefsHelper.sortFiles(
+                this,
+                fileManager.getFilesInHiddenDirFromFolder(filetype, folder = folder)
+            )
             files = filesList.toMutableList()
 
+            val selectedPath = intent.getStringExtra("selected_file_path")
+            if (!selectedPath.isNullOrBlank()) {
+                val idx = files.indexOfFirst { it.absolutePath == selectedPath }
+                if (idx >= 0) {
+                    currentPosition = idx
+                }
+            }
             if (currentPosition >= files.size) {
                 currentPosition = 0
             }

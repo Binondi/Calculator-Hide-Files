@@ -195,7 +195,10 @@ class ViewFolderActivity : BaseActivity() {
     }
 
     private fun updateFilesToAdapter() {
-        val files = folderManager.getFilesInFolder(currentFolder!!)
+        val files = devs.org.calculator.utils.SortPrefsHelper.sortFiles(
+            this,
+            folderManager.getFilesInFolder(currentFolder!!)
+        )
         fileAdapter?.submitList(files)
     }
 
@@ -415,6 +418,7 @@ class ViewFolderActivity : BaseActivity() {
     private fun showFileList(files: List<File>, folder: File) {
         val spanCount = prefs.getInt("spanCount", 3)
         val cornerRadius = prefs.getInt("cornerRadius", 10)
+        val sortedFiles = devs.org.calculator.utils.SortPrefsHelper.sortFiles(this, files)
         binding.recyclerView.layoutManager = GridLayoutManager(this, spanCount)
         fileAdapter?.cleanup()
 
@@ -447,7 +451,7 @@ class ViewFolderActivity : BaseActivity() {
                 }
             })
 
-            submitList(files)
+            submitList(sortedFiles)
         }
 
         binding.recyclerView.itemAnimator = TelegramAnimations.createTelegramItemAnimator()
@@ -461,7 +465,7 @@ class ViewFolderActivity : BaseActivity() {
                     true
                 }
                 R.id.view_settings -> {
-                    showViewSettingsDialog()
+                    showFileFilterDropdown()
                     true
                 }
                 R.id.options ->{
@@ -475,6 +479,49 @@ class ViewFolderActivity : BaseActivity() {
         }
 
         showFileViewIcons()
+    }
+
+    private fun showFileFilterDropdown() {
+        val anchor = binding.toolBar.findViewById<View>(R.id.view_settings) ?: binding.toolBar
+        devs.org.calculator.utils.SortPrefsHelper.showFilterDropdown(
+            context = this,
+            anchor = anchor,
+            isList = false,
+            currentSort = prefs.getString(
+                devs.org.calculator.utils.SortPrefsHelper.KEY_FILE_SORT,
+                devs.org.calculator.utils.SortPrefsHelper.SORT_DATE_DESC
+            ),
+            sortOptions = listOf(
+                devs.org.calculator.utils.SortPrefsHelper.SORT_DATE_DESC to "Date (Newest)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_DATE_ASC to "Date (Oldest)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_ASC to "Name (A–Z)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_DESC to "Name (Z–A)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_SIZE_DESC to "Size (Largest)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_SIZE_ASC to "Size (Smallest)"
+            ),
+            showLayoutToggle = false,
+            viewCustomization = devs.org.calculator.utils.SortPrefsHelper.FileViewCustomization(
+                initialCornerRadius = prefs.getInt("cornerRadius", 10),
+                initialSpanCount = prefs.getInt("spanCount", 3),
+                initialShowFileName = prefs.getBoolean("showFileName", true),
+                onCornerRadiusChanged = { radius ->
+                    prefs.setInt("cornerRadius", radius)
+                    fileAdapter?.updateViewSettings(prefs.getBoolean("showFileName", true), radius)
+                },
+                onSpanCountChanged = { newSpan ->
+                    prefs.setInt("spanCount", newSpan)
+                    (binding.recyclerView.layoutManager as? GridLayoutManager)?.spanCount = newSpan
+                },
+                onShowFileNameChanged = { showName ->
+                    prefs.setBoolean("showFileName", showName)
+                    fileAdapter?.updateViewSettings(showName, prefs.getInt("cornerRadius", 10))
+                }
+            ),
+            onSortChanged = { newSort ->
+                prefs.setString(devs.org.calculator.utils.SortPrefsHelper.KEY_FILE_SORT, newSort)
+                updateFilesToAdapter()
+            }
+        )
     }
 
     private fun setupBackPressed() {
@@ -720,7 +767,10 @@ class ViewFolderActivity : BaseActivity() {
         currentFolder?.let { folder ->
             lifecycleScope.launch {
                 try {
-                    val files = folderManager.getFilesInFolder(folder)
+                    val files = devs.org.calculator.utils.SortPrefsHelper.sortFiles(
+                        this@ViewFolderActivity,
+                        folderManager.getFilesInFolder(folder)
+                    )
                     mainHandler.post {
                         updateSetKeyBanner(files)
                         if (files.isNotEmpty()) {
@@ -729,9 +779,7 @@ class ViewFolderActivity : BaseActivity() {
 
                             val currentFiles = fileAdapter?.currentList ?: emptyList()
                             val hasChanges = files.size != currentFiles.size ||
-                                    files.any { newFile ->
-                                        currentFiles.none { it.absolutePath == newFile.absolutePath }
-                                    }
+                                    files.zip(currentFiles).any { (a, b) -> a.absolutePath != b.absolutePath }
 
                             if (hasChanges) {
                                 fileAdapter?.submitList(files.toMutableList())

@@ -27,7 +27,14 @@ class PrefsUtil(context: Context) {
 
     fun setInt(key: String, value: Int) {
         return prefs.edit { putInt(key, value) }
+    }
 
+    fun setString(key: String, value: String) {
+        prefs.edit { putString(key, value) }
+    }
+
+    fun getString(key: String, defValue: String = ""): String {
+        return prefs.getString(key, defValue) ?: defValue
     }
 
 

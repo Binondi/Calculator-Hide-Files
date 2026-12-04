@@ -613,11 +613,15 @@ object SecurityUtils {
         val result = mutableListOf<File>()
         if (!directory.exists()) return result
 
-        directory.walkTopDown().forEach { file ->
-            if (file.isFile && file.name.endsWith(ENCRYPTED_EXTENSION) && !isNewFormat(file)) {
-                result.add(file)
+        directory.walkTopDown()
+            .onEnter { dir ->
+                dir == directory || (!dir.name.startsWith(".") && dir.name != FileManager.NOTES_DIR)
             }
-        }
+            .forEach { file ->
+                if (file.isFile && !file.name.startsWith(".") && file.name.endsWith(ENCRYPTED_EXTENSION) && !isNewFormat(file)) {
+                    result.add(file)
+                }
+            }
         return result
     }
 

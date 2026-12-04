@@ -99,7 +99,7 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
             typeDir.mkdirs()
             File(typeDir, ".nomedia").createNewFile()
         }
-        return typeDir.listFiles()?.filterNotNull()?.filter { it.name != ".nomedia" } ?: emptyList()
+        return typeDir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") } ?: emptyList()
     }
 
     private fun copyFileToHiddenDir(
@@ -422,7 +422,7 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
         return when (extension) {
             "jpg", "jpeg", "png", "gif", "bmp", "webp" -> FileType.IMAGE
             "mp4", "avi", "mkv", "mov", "wmv", "flv", "webm", "3gp" -> FileType.VIDEO
-            "mp3", "wav", "flac", "aac", "ogg", "m4a" -> FileType.AUDIO
+            "mp3", "wav", "flac", "aac", "ogg", "m4a", "opus", "wma", "amr", "3ga", "mid", "midi" -> FileType.AUDIO
             "txt" -> FileType.NOTE
             "pdf" -> FileType.PDF
             else -> FileType.DOCUMENT

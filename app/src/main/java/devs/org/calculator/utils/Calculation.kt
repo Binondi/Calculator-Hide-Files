@@ -1,5 +1,6 @@
 package devs.org.calculator.utils
 
+import java.util.Locale
 import kotlin.math.abs
 
 fun formatResult(value: Double, precision: Int = 10): String {
@@ -9,7 +10,7 @@ fun formatResult(value: Double, precision: Int = 10): String {
 
     return when {
         absResult >= 1e15 || (absResult < 1e-6 && absResult > 0) ->
-            String.format("%.3E", value)
+            String.format(Locale.US, "%.3E", value)
                 .replace("E+0", "E")
                 .replace("E+", "E")
                 .replace("E-0", "E-")
@@ -18,7 +19,7 @@ fun formatResult(value: Double, precision: Int = 10): String {
             value.toLong().toString()
 
         else ->
-            "%.${precision}f".format(value).trimEnd('0').trimEnd('.')
+            String.format(Locale.US, "%.${precision}f", value).trimEnd('0').trimEnd('.')
     }
 }
 

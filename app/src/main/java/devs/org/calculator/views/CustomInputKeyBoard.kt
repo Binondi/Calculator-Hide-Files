@@ -39,10 +39,17 @@ class CustomInputKeyBoard @JvmOverloads constructor(
         lengthAfter: Int
     ) {
         super.onTextChanged(text, start, lengthBefore, lengthAfter)
-        post { 
+        if (width > 0) {
             adjustTextSize()
             if (maxLines > 1) {
                 scrollToCursor()
+            }
+        } else {
+            post {
+                adjustTextSize()
+                if (maxLines > 1) {
+                    scrollToCursor()
+                }
             }
         }
     }
@@ -155,8 +162,8 @@ class CustomInputKeyBoard @JvmOverloads constructor(
         val px = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_SP, spSize, resources.displayMetrics
         )
+        testPaint.set(paint)
         testPaint.textSize = px
-        testPaint.typeface = typeface
         return testPaint.measureText(text)
     }
 }

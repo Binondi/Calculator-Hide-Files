@@ -69,10 +69,12 @@ class DialogUtil(private val context: Context) {
         if (isDestructive) {
             binding.dialogIcon.setImageResource(R.drawable.ic_delete)
             val errorColor = androidx.core.content.ContextCompat.getColor(context, R.color.md_theme_error)
+            val onErrorColor = androidx.core.content.ContextCompat.getColor(context, R.color.md_theme_onError)
             val errorContainerColor = androidx.core.content.ContextCompat.getColor(context, R.color.md_theme_errorContainer)
             binding.dialogIcon.imageTintList = ColorStateList.valueOf(errorColor)
             binding.dialogIconCard.setCardBackgroundColor(errorContainerColor)
             binding.btnPositive.backgroundTintList = ColorStateList.valueOf(errorColor)
+            binding.btnPositive.setTextColor(onErrorColor)
         } else if (title.contains("permission", ignoreCase = true) || message.contains("permission", ignoreCase = true)) {
             binding.dialogIcon.setImageResource(R.drawable.ic_privacy_tip)
         } else if (title.contains("un-hide", ignoreCase = true) || title.contains("unhide", ignoreCase = true)) {
@@ -160,6 +162,54 @@ class DialogUtil(private val context: Context) {
             }
         } catch (_: Exception) {}
         activeDialog = null
+    }
+
+    fun showOptionPickerBottomSheet(
+        title: String,
+        subtitle: String,
+        options: List<Pair<String, String>>,
+        selectedIndex: Int,
+        onSelected: (Int) -> Unit
+    ) {
+        if (context is Activity && (context.isFinishing || context.isDestroyed)) return
+        dismissActiveDialog()
+        val sheet = BottomSheetDialog(context)
+        sheet.expandFully()
+        val b = devs.org.calculator.databinding.BottomSheetOptionPickerBinding.inflate(LayoutInflater.from(context))
+        sheet.setContentView(b.root)
+
+        b.tvPickerTitle.text = title
+        b.tvPickerSubtitle.text = subtitle
+        val primaryColor = com.google.android.material.color.MaterialColors.getColor(
+            b.root, androidx.appcompat.R.attr.colorPrimary
+        )
+        val outlineColor = com.google.android.material.color.MaterialColors.getColor(
+            b.root, com.google.android.material.R.attr.colorOutlineVariant
+        )
+        val density = context.resources.displayMetrics.density
+
+        options.forEachIndexed { index, (optTitle, optDesc) ->
+            val itemB = devs.org.calculator.databinding.ItemOptionPickerBinding.inflate(
+                LayoutInflater.from(context), b.optionsContainer, false
+            )
+            itemB.tvOptionTitle.text = optTitle
+            itemB.tvOptionDesc.text = optDesc
+            val isSelected = index == selectedIndex
+            itemB.ivOptionCheck.visibility = if (isSelected) View.VISIBLE else View.GONE
+            itemB.optionCard.strokeColor = if (isSelected) primaryColor else outlineColor
+            itemB.optionCard.strokeWidth = ((if (isSelected) 2f else 1f) * density).toInt()
+            TelegramAnimations.applyPressBounce(itemB.optionCard, 0.97f)
+            itemB.optionCard.setOnClickListener {
+                sheet.dismiss()
+                onSelected(index)
+            }
+            b.optionsContainer.addView(itemB.root)
+        }
+
+        b.btnPickerCancel.setOnClickListener { sheet.dismiss() }
+        sheet.setOnDismissListener { if (activeDialog == sheet) activeDialog = null }
+        activeDialog = sheet
+        sheet.show()
     }
 
     fun showDonateBottomSheet(onDismiss: (() -> Unit)? = null): BottomSheetDialog? {
@@ -498,6 +548,18 @@ fun BottomSheetDialog.expandFully(onShow: ((DialogInterface) -> Unit)? = null) {
         val d = dialog as? BottomSheetDialog ?: return@setOnShowListener
         val bottomSheetInternal = d.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
         if (bottomSheetInternal != null) {
+            var ctx: Context? = d.context
+            while (ctx is android.content.ContextWrapper && ctx !is Activity) {
+                ctx = ctx.baseContext
+            }
+            val themeCtx = ctx ?: d.context
+            val bgColor = com.google.android.material.color.MaterialColors.getColor(
+                themeCtx,
+                com.google.android.material.R.attr.colorSurfaceContainerLow,
+                androidx.core.content.ContextCompat.getColor(themeCtx, devs.org.calculator.R.color.md_theme_surfaceContainerLow)
+            )
+            androidx.core.view.ViewCompat.setBackgroundTintList(bottomSheetInternal, ColorStateList.valueOf(bgColor))
+
             val b = BottomSheetBehavior.from(bottomSheetInternal)
             b.state = BottomSheetBehavior.STATE_EXPANDED
             b.skipCollapsed = true

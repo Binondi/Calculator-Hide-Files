@@ -110,8 +110,9 @@ class FileAdapter(
             super.onBindViewHolder(holder, position, payloads)
         } else {
             for (payload in payloads) {
-                if (payload == "VIEW_SETTINGS_CHANGED") {
-                    holder.updateViewSettingsOnly()
+                when (payload) {
+                    "VIEW_SETTINGS_CHANGED" -> holder.updateViewSettingsOnly()
+                    "SELECTION_CHANGED" -> holder.updateSelectionUI(selectedItems.contains(position))
                 }
             }
         }
@@ -354,7 +355,7 @@ class FileAdapter(
             binding.fileIconImageView.setImageResource(R.drawable.encrypted)
         }
 
-        private fun updateSelectionUI(isSelected: Boolean, animate: Boolean = true) {
+        fun updateSelectionUI(isSelected: Boolean, animate: Boolean = true) {
             TelegramAnimations.animateSelectionState(
                 badgeView = binding.selected,
                 overlayView = binding.selectedLayer,
@@ -498,28 +499,27 @@ class FileAdapter(
             val fileTypeString = when (fileType) {
                 FileManager.FileType.IMAGE -> context.getString(R.string.image)
                 FileManager.FileType.VIDEO -> context.getString(R.string.video)
+                FileManager.FileType.AUDIO -> "AUDIO"
                 else -> "unknown"
             }
+            val pos = bindingAdapterPosition
+            val selectedPath = if (pos in 0 until itemCount) getItem(pos).absolutePath else null
             val intent = Intent(context, PreviewActivity::class.java).apply {
                 putExtra("type", fileTypeString)
                 putExtra("folder", currentFolder.toString())
-                putExtra("position", bindingAdapterPosition)
+                putExtra("position", pos)
+                if (selectedPath != null) putExtra("selected_file_path", selectedPath)
             }
             context.startActivity(intent)
         }
 
         private fun openAudioFile(file: File) {
-            val fileType = FileManager(context, lifecycleOwner).getFileType(file)
             try {
-                val fileTypeString = when (fileType) {
-                    FileManager.FileType.IMAGE -> context.getString(R.string.image)
-                    FileManager.FileType.VIDEO -> context.getString(R.string.video)
-                    else -> "unknown"
-                }
                 val intent = Intent(context, PreviewActivity::class.java).apply {
-                    putExtra("type", fileTypeString)
+                    putExtra("type", "AUDIO")
                     putExtra("folder", currentFolder.toString())
                     putExtra("position", bindingAdapterPosition)
+                    putExtra("selected_file_path", file.absolutePath)
                 }
                 context.startActivity(intent)
             } catch (_: Exception) {
@@ -692,24 +692,25 @@ class FileAdapter(
         }
     }
 
-    @SuppressLint("NotifyDataSetChanged")
     fun exitSelectionMode() {
         if (isSelectionMode) {
             isSelectionMode = false
-            val hadMany = selectedItems.size > 20
             val oldPositions = selectedItems.toSet()
             selectedItems.clear()
-            if (hadMany) {
-                notifyDataSetChanged()
+            if (oldPositions.size > 20) {
+                notifyItemRangeChanged(0, itemCount, "SELECTION_CHANGED")
             } else {
-                oldPositions.forEach { position -> notifyItemChanged(position) }
+                oldPositions.forEach { position ->
+                    if (position in 0 until itemCount) {
+                        notifyItemChanged(position, "SELECTION_CHANGED")
+                    }
+                }
             }
             notifySelectionModeChange()
             onSelectionCountChanged(0)
         }
     }
 
-    @SuppressLint("NotifyDataSetChanged")
     fun selectAll() {
         if (itemCount == 0) return
         isSelectionMode = true
@@ -717,7 +718,7 @@ class FileAdapter(
         for (i in 0 until itemCount) {
             selectedItems.add(i)
         }
-        notifyDataSetChanged()
+        notifyItemRangeChanged(0, itemCount, "SELECTION_CHANGED")
         notifySelectionModeChange()
         onSelectionCountChanged(selectedItems.size)
     }
