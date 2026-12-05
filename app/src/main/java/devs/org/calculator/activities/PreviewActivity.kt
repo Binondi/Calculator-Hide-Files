@@ -96,12 +96,16 @@ class PreviewActivity : BaseActivity() {
 
     override fun onPause() {
         super.onPause()
-        adapter.releaseAllResources()
+        if (::adapter.isInitialized) {
+            adapter.releaseAllResources()
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        adapter.releaseAllResources()
+        if (::adapter.isInitialized) {
+            adapter.releaseAllResources()
+        }
     }
 
     private fun setupFileType() {
@@ -266,9 +270,14 @@ class PreviewActivity : BaseActivity() {
                             } else null
                             val isEncrypted = hiddenFile?.isEncrypted == true || file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)
 
+                            val storedMeta = devs.org.calculator.utils.VaultMetadataStore.getMetadata(file)
+                            val originalName = headerMeta?.originalFileName?.takeIf { it.isNotBlank() }
+                                ?: storedMeta?.originalName
+                                ?: hiddenFile?.fileName
+                            val originalPath = storedMeta?.originalPath
+
                             if (isEncrypted) {
                                 val originalExtension = hiddenFile?.originalExtension ?: headerMeta?.originalExtension ?: ".jpg"
-                                val originalName = headerMeta?.originalFileName
                                 val decryptedFile = if (originalName != null && originalName.isNotEmpty()) {
                                     File(file.parentFile, originalName)
                                 } else {
@@ -280,11 +289,12 @@ class PreviewActivity : BaseActivity() {
                                         val fileUri = FileManager.FileManager()
                                             .getContentUriImage(this@PreviewActivity, decryptedFile)
                                         if (fileUri != null) {
-                                            val result = fileManager.copyFileToNormalDir(fileUri)
+                                            val result = fileManager.copyFileToNormalDir(fileUri, originalName, originalPath)
                                             if (result != null) {
                                                 hiddenFile?.let {
                                                     hiddenFileRepository.deleteHiddenFile(it)
                                                 }
+                                                devs.org.calculator.utils.VaultMetadataStore.removeMetadata(file)
                                                 file.delete()
                                                 decryptedFile.delete()
                                                 removeFileFromList(currentPosition)
@@ -309,11 +319,12 @@ class PreviewActivity : BaseActivity() {
                             } else {
                                 val fileUri = FileManager.FileManager().getContentUriImage(this@PreviewActivity, file)
                                 if (fileUri != null) {
-                                    val result = fileManager.copyFileToNormalDir(fileUri)
+                                    val result = fileManager.copyFileToNormalDir(fileUri, originalName, originalPath)
                                     if (result != null) {
                                         hiddenFile?.let {
                                             hiddenFileRepository.deleteHiddenFile(it)
                                         }
+                                        devs.org.calculator.utils.VaultMetadataStore.removeMetadata(file)
                                         file.delete()
                                         removeFileFromList(currentPosition)
                                     } else {

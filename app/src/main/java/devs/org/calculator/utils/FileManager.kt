@@ -40,7 +40,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class FileManager(private val context: Context, private val lifecycleOwner: LifecycleOwner) {
-    private lateinit var intentSenderLauncher: ActivityResultLauncher<IntentSenderRequest>
+    private val intentSenderLauncher: ActivityResultLauncher<IntentSenderRequest>? =
+        (lifecycleOwner as? androidx.activity.ComponentActivity)?.registerForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()
+        ) { _ -> }
     val intent = Intent()
     val hiddenFileRepository: HiddenFileRepository by lazy {
         HiddenFileRepository(AppDatabase.getDatabase(context).hiddenFileDao())
@@ -120,12 +123,18 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
                 File(targetDir, ".nomedia").createNewFile()
             }
 
-            // Create target file
+            // Create unique target file to avoid millisecond collisions
             val mimeType = contentResolver.getType(uri)
             val extension = MimeTypeMap.getSingleton()
                 .getExtensionFromMimeType(mimeType) ?: ""
-            val fileName = "${System.currentTimeMillis()}.${extension}"
+            val baseTs = System.currentTimeMillis()
+            var fileName = "${baseTs}.${extension}"
             var targetFile = File(targetDir, fileName)
+            var counter = 1
+            while (targetFile.exists() || File(targetDir, "${targetFile.name}$ENCRYPTED_EXTENSION").exists()) {
+                fileName = "${baseTs}_${counter++}.${extension}"
+                targetFile = File(targetDir, fileName)
+            }
 
             // Copy file using DocumentFile
             contentResolver.openInputStream(uri)?.use { input ->
@@ -210,7 +219,7 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
             }
 
             // Verify copy success
-            if (!targetFile.exists() || targetFile.length() == 0L) {
+            if (!targetFile.exists()) {
                 throw Exception("File copy failed")
             }
 
@@ -255,10 +264,12 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
                             }
                         }
                         intentSender?.let { sender ->
-                            (context.applicationContext as? CalculatorApp)?.isWaitingForResult = true
-                            intentSenderLauncher.launch(
-                                IntentSenderRequest.Builder(sender).build()
-                            )
+                            withContext(Dispatchers.Main) {
+                                (context.applicationContext as? CalculatorApp)?.isWaitingForResult = true
+                                intentSenderLauncher?.launch(
+                                    IntentSenderRequest.Builder(sender).build()
+                                )
+                            }
                         }
                     }
                 }
@@ -379,6 +390,7 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
             }
         } else {
             // For Android 10 and below
+            (activity.application as? CalculatorApp)?.isWaitingForResult = true
             ActivityCompat.requestPermissions(
                 activity,
                 arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE,

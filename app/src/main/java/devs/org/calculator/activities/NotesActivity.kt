@@ -41,8 +41,18 @@ class NotesActivity : BaseActivity() {
         }
 
         val fileManager = FileManager(this, this)
-        notesDir = File(fileManager.getHiddenDirectory(), FileManager.NOTES_DIR)
-        if (!notesDir.exists()) notesDir.mkdirs()
+        try {
+            notesDir = File(fileManager.getHiddenDirectory(), FileManager.NOTES_DIR)
+            if (!notesDir.exists()) notesDir.mkdirs()
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(
+                this,
+                getString(R.string.storage_permission_is_required_for_the_app_to_function_properly),
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            finish()
+            return
+        }
 
         setupToolbar()
         setupRecyclerView()

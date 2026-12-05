@@ -243,6 +243,7 @@ class DialogUtil(private val context: Context) {
             val openUrl = { url: String ->
                 prefsUtil.setDonateNeverShowAgain(true)
                 try {
+                    (context.applicationContext as? devs.org.calculator.CalculatorApp)?.isWaitingForResult = true
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                     context.startActivity(intent)
                 } catch (_: Exception) {
@@ -275,6 +276,7 @@ class DialogUtil(private val context: Context) {
                 Toast.makeText(context, context.getString(R.string.upi_copied_toast), Toast.LENGTH_SHORT).show()
 
                 try {
+                    (context.applicationContext as? devs.org.calculator.CalculatorApp)?.isWaitingForResult = true
                     val upiUri = Uri.parse("upi://pay?pa=$upiId&pn=Binondi%20Borthakur&cu=INR")
                     val intent = Intent(Intent.ACTION_VIEW, upiUri)
                     context.startActivity(intent)
@@ -367,6 +369,7 @@ class DialogUtil(private val context: Context) {
                 }
                 val url = context.getString(R.string.calenvault_github_url)
                 try {
+                    (context.applicationContext as? devs.org.calculator.CalculatorApp)?.isWaitingForResult = true
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                     context.startActivity(intent)
                 } catch (_: Exception) {
@@ -444,6 +447,7 @@ class DialogUtil(private val context: Context) {
                     putExtra(Intent.EXTRA_SUBJECT, activity.getString(R.string.share_password_subject))
                     putExtra(Intent.EXTRA_TEXT, shareText)
                 }
+                (activity.application as? devs.org.calculator.CalculatorApp)?.isWaitingForResult = true
                 activity.startActivity(Intent.createChooser(intent, activity.getString(R.string.share_password)))
             }
 

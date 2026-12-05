@@ -63,7 +63,7 @@ class SetupPasswordActivity : BaseCalculatorActivity() {
     }
 
     private fun setupFlagSecure() {
-        if (prefs.getBoolean("screenshot_restriction", false)) {
+        if (prefs.getBoolean("screenshot_restriction", true)) {
             window.setFlags(
                 WindowManager.LayoutParams.FLAG_SECURE,
                 WindowManager.LayoutParams.FLAG_SECURE

@@ -21,12 +21,7 @@ class FolderManager {
     fun deleteFolder(folder: File): Boolean {
         return try {
             if (folder.exists() && folder.isDirectory) {
-                folder.listFiles()?.forEach { file ->
-                    if (file.isFile) {
-                        file.delete()
-                    }
-                }
-                folder.delete()
+                folder.deleteRecursively()
             } else {
                 false
             }

@@ -43,19 +43,23 @@ class FolderAdapter(
                 selectedScale = 0.96f
             )
 
-            itemView.setOnClickListener { 
+            itemView.setOnClickListener {
+                val pos = adapterPosition
+                if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
                 if (isSelectionMode) {
-                    toggleSelection(adapterPosition)
+                    toggleSelection(pos)
                 } else {
                     onFolderClick(folder)
                 }
             }
-            
+
             itemView.setOnLongClickListener {
+                val pos = adapterPosition
+                if (pos == RecyclerView.NO_POSITION) return@setOnLongClickListener true
                 if (!isSelectionMode) {
                     enterSelectionMode()
                     onFolderLongClick(folder)
-                    toggleSelection(adapterPosition)
+                    toggleSelection(pos)
                 }
                 true
             }
@@ -89,7 +93,7 @@ class FolderAdapter(
 
     fun getSelectedItems(): List<File> {
         return selectedItems.mapNotNull { position ->
-            if (position < itemCount) getItem(position) else null
+            if (position in 0 until itemCount) getItem(position) else null
         }
     }
 

@@ -57,6 +57,9 @@
     <style name="Theme.Calculator" parent="Base.Theme.Calculator" />
 
     <style name="AppBottomSheetDialogTheme" parent="Theme.Material3.DayNight.BottomSheetDialog">
+        <item name="enableEdgeToEdge">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="bottomSheetStyle">@style/AppModalBottomSheet</item>
     </style>
 

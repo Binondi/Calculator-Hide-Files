@@ -63,6 +63,11 @@ object VaultMetadataStore {
         }
     }
 
+    fun copyKey(sourceFile: File, destFile: File) {
+        val meta = getMetadata(sourceFile) ?: return
+        saveMetadata(destFile, meta.originalName, meta.originalPath)
+    }
+
     fun removeMetadata(hiddenFile: File) {
         val parent = hiddenFile.parentFile ?: return
         synchronized(lock) {

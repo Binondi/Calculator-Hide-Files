@@ -18,6 +18,7 @@ object SortPrefsHelper {
     const val KEY_FILE_IS_LIST = "file_is_list"
     const val KEY_NOTES_SORT = "notes_sort_order"
     const val KEY_NOTES_IS_LIST = "notes_is_list"
+    const val KEY_HIDE_FAB_ON_SCROLL = "hide_fab_on_scroll"
 
     const val SORT_NAME_ASC = "name_asc"
     const val SORT_NAME_DESC = "name_desc"
@@ -72,9 +73,11 @@ object SortPrefsHelper {
         val initialCornerRadius: Int,
         val initialSpanCount: Int,
         val initialShowFileName: Boolean,
+        val initialHideFabOnScroll: Boolean = true,
         val onCornerRadiusChanged: (Int) -> Unit,
         val onSpanCountChanged: (Int) -> Unit,
-        val onShowFileNameChanged: (Boolean) -> Unit
+        val onShowFileNameChanged: (Boolean) -> Unit,
+        val onHideFabOnScrollChanged: ((Boolean) -> Unit)? = null
     )
 
     fun showFilterDropdown(
@@ -173,8 +176,8 @@ object SortPrefsHelper {
 
             when (selectedField) {
                 Field.NAME -> {
-                    b.btnOrderAsc.text = "A–Z"
-                    b.btnOrderDesc.text = "Z–A"
+                    b.btnOrderAsc.text = "Ascending"
+                    b.btnOrderDesc.text = "Descending"
                 }
                 Field.DATE -> {
                     b.btnOrderAsc.text = "Oldest"
@@ -266,6 +269,15 @@ object SortPrefsHelper {
             }
             b.showFileNameSwitch.setOnCheckedChangeListener { _, isChecked ->
                 viewCustomization.onShowFileNameChanged(isChecked)
+            }
+            if (viewCustomization.onHideFabOnScrollChanged != null) {
+                b.hideFabOnScrollSwitch.visibility = View.VISIBLE
+                b.hideFabOnScrollSwitch.isChecked = viewCustomization.initialHideFabOnScroll
+                b.hideFabOnScrollSwitch.setOnCheckedChangeListener { _, isChecked ->
+                    viewCustomization.onHideFabOnScrollChanged.invoke(isChecked)
+                }
+            } else {
+                b.hideFabOnScrollSwitch.visibility = View.GONE
             }
         } else {
             b.viewCustomizationSection.visibility = View.GONE

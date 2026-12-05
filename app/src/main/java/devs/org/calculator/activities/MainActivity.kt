@@ -533,8 +533,7 @@ class MainActivity : BaseCalculatorActivity(), DialogActionsCallback, DialogUtil
         button.setOnClickListener {
             applyHaptics(it)
             insertIntoExpression(number)
-            lastWasOperator = false
-            lastWasPercent = false
+            syncInputFlagsFromExpression()
         }
     }
 
@@ -549,24 +548,28 @@ class MainActivity : BaseCalculatorActivity(), DialogActionsCallback, DialogUtil
 
             val displayText = binding.display.text?.toString() ?: ""
             val cursorPos = binding.display.getCursorPosition()
-            val cleanCursorPos = getCleanCursorPos(displayText, cursorPos)
+            val cleanCursorPos = getCleanCursorPos(displayText, cursorPos).coerceIn(0, currentExpression.length)
+            val prevChar = if (cleanCursorPos > 0) currentExpression[cleanCursorPos - 1] else null
 
-            if (lastWasOperator && cleanCursorPos == currentExpression.length) {
-                currentExpression = currentExpression.dropLast(1) + internalOperator
-                updateDisplay(currentExpression.length)
+            if (prevChar != null && prevChar in charArrayOf('+', '-', '*', '/')) {
+                if (cleanCursorPos == currentExpression.length) {
+                    currentExpression = currentExpression.dropLast(1) + internalOperator
+                    updateDisplay(currentExpression.length)
+                }
             } else {
                 insertIntoExpression(internalOperator)
-                lastWasOperator = true
-                lastWasPercent = false
-                hasDecimal = false
             }
+            syncInputFlagsFromExpression()
         }
     }
 
     private fun addPercentage() {
-        if (!lastWasOperator && !lastWasPercent && currentExpression != "0" && currentExpression.isNotEmpty()) {
+        val displayText = binding.display.text?.toString() ?: ""
+        val cleanPos = getCleanCursorPos(displayText, binding.display.getCursorPosition()).coerceIn(0, currentExpression.length)
+        val prevChar = if (cleanPos > 0) currentExpression[cleanPos - 1] else null
+        if (prevChar != null && prevChar !in charArrayOf('+', '-', '*', '/', '%') && currentExpression != "0") {
             insertIntoExpression("%")
-            lastWasPercent = true
+            syncInputFlagsFromExpression()
         }
     }
 
@@ -581,10 +584,34 @@ class MainActivity : BaseCalculatorActivity(), DialogActionsCallback, DialogUtil
     }
 
     private fun addDecimal() {
-        if (!hasDecimal && !lastWasOperator && !lastWasPercent) {
+        val displayText = binding.display.text?.toString() ?: ""
+        val cleanPos = getCleanCursorPos(displayText, binding.display.getCursorPosition()).coerceIn(0, currentExpression.length)
+        val prevChar = if (cleanPos > 0) currentExpression[cleanPos - 1] else null
+        val afterOpOrPercent = prevChar != null && prevChar in charArrayOf('+', '-', '*', '/', '%')
+        if (!afterOpOrPercent && !operandAtCursorHasDecimal(cleanPos)) {
             insertIntoExpression(".")
-            hasDecimal = true
+            syncInputFlagsFromExpression()
         }
+    }
+
+    private fun operandAtCursorHasDecimal(cleanPos: Int): Boolean {
+        val delimiters = charArrayOf('+', '-', '*', '/', '%', '(', ')', '^')
+        var start = cleanPos
+        while (start > 0 && currentExpression[start - 1] !in delimiters) {
+            start--
+        }
+        var end = cleanPos
+        while (end < currentExpression.length && currentExpression[end] !in delimiters) {
+            end++
+        }
+        return currentExpression.substring(start, end).contains('.')
+    }
+
+    private fun syncInputFlagsFromExpression() {
+        val last = currentExpression.lastOrNull()
+        lastWasOperator = last != null && last in charArrayOf('+', '-', '*', '/')
+        lastWasPercent = last == '%'
+        hasDecimal = !lastWasOperator && !lastWasPercent && operandAtCursorHasDecimal(currentExpression.length)
     }
 
     private fun getCleanCursorPos(displayText: String, cursorPos: Int): Int {

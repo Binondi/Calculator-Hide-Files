@@ -170,7 +170,14 @@ object SecurityUtils {
 
         if (hasCustomKey(context)) {
             val fallbackKey = getDeviceMasterKeyString(context)
-            return attemptReadMetadata(context, file, fallbackKey)
+            attemptReadMetadata(context, file, fallbackKey)?.let { return it }
+        }
+        val keyStore = context.getSharedPreferences("keystore", Context.MODE_PRIVATE)
+        val previousKeys = keyStore.getStringSet("previous_custom_keys", emptySet()).orEmpty()
+        for (oldKey in previousKeys) {
+            if (oldKey.isNotBlank()) {
+                attemptReadMetadata(context, file, oldKey)?.let { return it }
+            }
         }
         return null
     }
@@ -350,6 +357,13 @@ object SecurityUtils {
         if (hasCustomKey(context)) {
             val fallbackKey = getDeviceMasterKeyString(context)
             if (attemptDecryptNewFormat(context, inputFile, outputFile, fallbackKey)) {
+                return true
+            }
+        }
+        val keyStore = context.getSharedPreferences("keystore", Context.MODE_PRIVATE)
+        val previousKeys = keyStore.getStringSet("previous_custom_keys", emptySet()).orEmpty()
+        for (oldKey in previousKeys) {
+            if (oldKey.isNotBlank() && attemptDecryptNewFormat(context, inputFile, outputFile, oldKey)) {
                 return true
             }
         }
@@ -727,8 +741,14 @@ object SecurityUtils {
     fun setCustomKey(context: Context, key: String): Boolean {
         return try {
             val keyStore = context.getSharedPreferences("keystore", Context.MODE_PRIVATE)
+            val existingKey = keyStore.getString("custom_key", null)
+            val prevKeys = keyStore.getStringSet("previous_custom_keys", emptySet())?.toMutableSet() ?: mutableSetOf()
+            if (!existingKey.isNullOrBlank() && existingKey != key) {
+                prevKeys.add(existingKey)
+            }
             keyStore.edit().apply {
                 putString("custom_key", key)
+                putStringSet("previous_custom_keys", prevKeys)
                 putBoolean("use_custom_key", true)
                 apply()
             }

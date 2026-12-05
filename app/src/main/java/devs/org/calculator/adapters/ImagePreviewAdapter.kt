@@ -136,24 +136,33 @@ class ImagePreviewAdapter(
             
             try {
                 lifecycleOwner.lifecycleScope.launch {
-                    val hiddenFile = hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
-                    if (hiddenFile != null) {
-                        val isEncrypted = hiddenFile.isEncrypted
-                        val fileType = hiddenFile.fileType
-                        if (isEncrypted) {
-                            tempDecryptedFile = getDecryptedPreviewFile(context, hiddenFile)
-                            if (tempDecryptedFile != null && tempDecryptedFile!!.exists() && tempDecryptedFile!!.length() > 0) {
-                                displayFile(tempDecryptedFile!!, fileType, true)
+                    val hiddenFile = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
+                    }
+                    val isEncrypted = hiddenFile?.isEncrypted ?: file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)
+                    if (isEncrypted) {
+                        val (resolvedType, decrypted) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            if (hiddenFile != null) {
+                                hiddenFile.fileType to getDecryptedPreviewFile(context, hiddenFile)
                             } else {
-                                Log.e("ImagePreviewAdapter",
-                                    context.getString(
-                                        R.string.failed_to_get_decrypted_preview_file_for_path,
-                                        file.absolutePath
-                                    ))
-                                showEncryptedError()
+                                val headerMeta = devs.org.calculator.utils.SecurityUtils.readMetadataFromEncryptedFile(context, file)
+                                val ext = headerMeta?.originalExtension?.takeIf { extStr -> extStr.isNotBlank() } ?: ".tmp"
+                                val cacheFile = File(context.cacheDir, "preview_${System.currentTimeMillis()}$ext")
+                                val ok = devs.org.calculator.utils.SecurityUtils.decryptFile(context, file, cacheFile)
+                                val type = headerMeta?.fileType ?: decryptedFileType
+                                type to (if (ok && cacheFile.exists() && cacheFile.length() > 0) cacheFile else null)
                             }
+                        }
+                        tempDecryptedFile = decrypted
+                        if (tempDecryptedFile != null && tempDecryptedFile!!.exists() && tempDecryptedFile!!.length() > 0) {
+                            displayFile(tempDecryptedFile!!, resolvedType, true)
                         } else {
-                            displayFile(file, decryptedFileType, false)
+                            Log.e("ImagePreviewAdapter",
+                                context.getString(
+                                    R.string.failed_to_get_decrypted_preview_file_for_path,
+                                    file.absolutePath
+                                ))
+                            showEncryptedError()
                         }
                     } else {
                         displayFile(file, decryptedFileType, false)
@@ -187,6 +196,9 @@ class ImagePreviewAdapter(
                         binding.videoView.visibility = View.VISIBLE
                         binding.btnFullscreen.visibility = View.VISIBLE
 
+                        binding.videoView.setOnPreparedListener { mp ->
+                            fitVideoToContainer(mp.videoWidth, mp.videoHeight)
+                        }
                         binding.videoView.setVideoURI(uri)
                         binding.videoView.start()
 
@@ -465,14 +477,70 @@ class ImagePreviewAdapter(
             }
         }
 
+        private var lastVideoWidth = 0
+        private var lastVideoHeight = 0
+
+        init {
+            (binding.videoView.parent as? View)?.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                if ((right - left) != (oldRight - oldLeft) || (bottom - top) != (oldBottom - oldTop)) {
+                    if (binding.videoView.visibility == View.VISIBLE && lastVideoWidth > 0 && lastVideoHeight > 0) {
+                        fitVideoToContainer(lastVideoWidth, lastVideoHeight)
+                    }
+                }
+            }
+        }
+
+        private fun fitVideoToContainer(videoWidth: Int, videoHeight: Int) {
+            if (videoWidth <= 0 || videoHeight <= 0) return
+            lastVideoWidth = videoWidth
+            lastVideoHeight = videoHeight
+            val container = binding.videoView.parent as? View ?: return
+            container.post {
+                val cw = container.width
+                val ch = container.height
+                if (cw <= 0 || ch <= 0) return@post
+                val scale = minOf(cw.toFloat() / videoWidth, ch.toFloat() / videoHeight)
+                val targetW = (videoWidth * scale).toInt().coerceAtLeast(1)
+                val targetH = (videoHeight * scale).toInt().coerceAtLeast(1)
+                val lp = binding.videoView.layoutParams
+                if (lp.width != targetW || lp.height != targetH) {
+                    lp.width = targetW
+                    lp.height = targetH
+                    binding.videoView.layoutParams = lp
+                }
+            }
+        }
+
         private fun playVideoAtPosition(position: Int) {
-            if (position < images.size) {
+            if (position in images.indices) {
                 val nextFile = images[position]
-                val fileType = FileManager(context, lifecycleOwner).getFileType(images[position])
-                if (fileType == FileManager.FileType.VIDEO) {
-                    val videoUri = Uri.fromFile(nextFile)
-                    binding.videoView.setVideoURI(videoUri)
-                    binding.videoView.start()
+                if (nextFile.name.endsWith(FileManager.ENCRYPTED_EXTENSION)) {
+                    lifecycleOwner.lifecycleScope.launch {
+                        val decrypted = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val hiddenFile = hiddenFileRepository.getHiddenFileByPath(nextFile.absolutePath)
+                            if (hiddenFile != null && hiddenFile.fileType == FileManager.FileType.VIDEO) {
+                                getDecryptedPreviewFile(context, hiddenFile)
+                            } else {
+                                val meta = devs.org.calculator.utils.SecurityUtils.readMetadataFromEncryptedFile(context, nextFile)
+                                if (meta?.fileType == FileManager.FileType.VIDEO) {
+                                    val cacheFile = File(context.cacheDir, "preview_${System.currentTimeMillis()}${meta.originalExtension}")
+                                    if (devs.org.calculator.utils.SecurityUtils.decryptFile(context, nextFile, cacheFile)) cacheFile else null
+                                } else null
+                            }
+                        }
+                        if (decrypted != null && decrypted.exists()) {
+                            tempDecryptedFile = decrypted
+                            binding.videoView.setVideoURI(Uri.fromFile(decrypted))
+                            binding.videoView.start()
+                        }
+                    }
+                } else {
+                    val fileType = FileManager(context, lifecycleOwner).getFileType(nextFile)
+                    if (fileType == FileManager.FileType.VIDEO) {
+                        val videoUri = Uri.fromFile(nextFile)
+                        binding.videoView.setVideoURI(videoUri)
+                        binding.videoView.start()
+                    }
                 }
             }
         }

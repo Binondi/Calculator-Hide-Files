@@ -16,7 +16,7 @@ abstract class BaseCalculatorActivity : AppCompatActivity() {
     private var currentThemeModeAtStart = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        isDynamicThemeEnabledAtStart = prefs.getBoolean("dynamic_theme", false)
+        isDynamicThemeEnabledAtStart = prefs.getBoolean("dynamic_theme", true)
         if (isDynamicThemeEnabledAtStart) {
             DynamicColors.applyToActivityIfAvailable(this)
         }
@@ -45,7 +45,7 @@ abstract class BaseCalculatorActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
 
-        val currentDynamicTheme = prefs.getBoolean("dynamic_theme", false)
+        val currentDynamicTheme = prefs.getBoolean("dynamic_theme", true)
         val currentThemeMode = prefs.getInt("theme_mode", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         if (currentDynamicTheme != isDynamicThemeEnabledAtStart || currentThemeMode != currentThemeModeAtStart) {
             isDynamicThemeEnabledAtStart = currentDynamicTheme

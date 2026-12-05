@@ -280,7 +280,7 @@ class ViewFolderActivity : BaseActivity() {
                                     }
 
                                     lifecycleScope.launch {
-                                        fileAdapter?.hiddenFileRepository?.insertHiddenFile(
+                                        fileManager.hiddenFileRepository.insertHiddenFile(
                                             HiddenFileEntity(
                                                 filePath = finalFile.absolutePath,
                                                 fileName = file.name,
@@ -494,8 +494,8 @@ class ViewFolderActivity : BaseActivity() {
             sortOptions = listOf(
                 devs.org.calculator.utils.SortPrefsHelper.SORT_DATE_DESC to "Date (Newest)",
                 devs.org.calculator.utils.SortPrefsHelper.SORT_DATE_ASC to "Date (Oldest)",
-                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_ASC to "Name (A–Z)",
-                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_DESC to "Name (Z–A)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_ASC to "Name (Ascending)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_DESC to "Name (Descending)",
                 devs.org.calculator.utils.SortPrefsHelper.SORT_SIZE_DESC to "Size (Largest)",
                 devs.org.calculator.utils.SortPrefsHelper.SORT_SIZE_ASC to "Size (Smallest)"
             ),
@@ -504,6 +504,7 @@ class ViewFolderActivity : BaseActivity() {
                 initialCornerRadius = prefs.getInt("cornerRadius", 10),
                 initialSpanCount = prefs.getInt("spanCount", 3),
                 initialShowFileName = prefs.getBoolean("showFileName", true),
+                initialHideFabOnScroll = prefs.getBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_HIDE_FAB_ON_SCROLL, true),
                 onCornerRadiusChanged = { radius ->
                     prefs.setInt("cornerRadius", radius)
                     fileAdapter?.updateViewSettings(prefs.getBoolean("showFileName", true), radius)
@@ -515,6 +516,12 @@ class ViewFolderActivity : BaseActivity() {
                 onShowFileNameChanged = { showName ->
                     prefs.setBoolean("showFileName", showName)
                     fileAdapter?.updateViewSettings(showName, prefs.getInt("cornerRadius", 10))
+                },
+                onHideFabOnScrollChanged = { hideOnScroll ->
+                    prefs.setBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_HIDE_FAB_ON_SCROLL, hideOnScroll)
+                    if (!hideOnScroll && fileAdapter?.isInSelectionMode() != true) {
+                        binding.fabExpend.show()
+                    }
                 }
             ),
             onSortChanged = { newSort ->
@@ -840,6 +847,23 @@ class ViewFolderActivity : BaseActivity() {
         binding.swipeLayout.setOnRefreshListener {
             openFolder(currentFolder!!)
         }
+        binding.recyclerView.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
+                if (!prefs.getBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_HIDE_FAB_ON_SCROLL, true)) {
+                    if (fileAdapter?.isInSelectionMode() != true && !binding.fabExpend.isShown) {
+                        binding.fabExpend.show()
+                    }
+                    return
+                }
+                if (fileAdapter?.isInSelectionMode() == true) return
+                if (dy > 6) {
+                    if (isFabOpen) closeFabs()
+                    binding.fabExpend.hide()
+                } else if (dy < -6 || !recyclerView.canScrollVertically(-1)) {
+                    binding.fabExpend.show()
+                }
+            }
+        })
 
         binding.takePhoto.setOnClickListener { checkCameraPermissionAndOpen() }
         binding.addImage.setOnClickListener { openFilePicker("image/*") }
@@ -871,6 +895,7 @@ class ViewFolderActivity : BaseActivity() {
 
         sheetBinding.btnPositive.setOnClickListener {
             bottomSheet.dismiss()
+            (application as? devs.org.calculator.CalculatorApp)?.isWaitingForResult = true
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
 
@@ -895,6 +920,7 @@ class ViewFolderActivity : BaseActivity() {
 
         sheetBinding.btnPositive.setOnClickListener {
             bottomSheet.dismiss()
+            (application as? devs.org.calculator.CalculatorApp)?.isWaitingForResult = true
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.fromParts("package", packageName, null)
             }
@@ -1258,7 +1284,7 @@ class ViewFolderActivity : BaseActivity() {
                 try {
                     val newFile = File(destinationFolder, file.name)
                     file.copyTo(newFile, overwrite = true)
-                    VaultMetadataStore.renameKey(file, newFile)
+                    VaultMetadataStore.copyKey(file, newFile)
 
                     val hiddenFile = fileAdapter?.hiddenFileRepository?.getHiddenFileByPath(file.absolutePath)
                     hiddenFile?.let {
@@ -1297,7 +1323,7 @@ class ViewFolderActivity : BaseActivity() {
                 try {
                     val newFile = File(destinationFolder, file.name)
                     file.copyTo(newFile, overwrite = true)
-                    VaultMetadataStore.renameKey(file, newFile)
+                    VaultMetadataStore.copyKey(file, newFile)
 
                     val hiddenFile = fileAdapter?.hiddenFileRepository?.getHiddenFileByPath(file.absolutePath)
                     hiddenFile?.let {

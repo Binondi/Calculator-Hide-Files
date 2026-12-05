@@ -34,6 +34,16 @@
         style="@style/Widget.Material3Expressive.LinearProgressIndicator.Wavy"
         android:layout_marginHorizontal="24dp"
         android:layout_marginTop="4dp"
-        android:layout_marginBottom="32dp"/>
+        android:layout_marginBottom="16dp"/>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="16dp"
+        android:gravity="center"
+        android:text="Do not close the app while encrypting or exporting, otherwise files may be corrupted."
+        android:textAppearance="?attr/textAppearanceBodySmall"
+        android:textColor="?attr/colorOnSurfaceVariant" />
 
 </LinearLayout>

@@ -97,7 +97,6 @@ class FileAdapter(
 
     override fun onBindViewHolder(holder: FilesViewHolder, position: Int) {
         holder.bind(getItem(position))
-        lastAnimatedPosition = TelegramAnimations.animateRecyclerItemEntrance(holder.itemView, position, lastAnimatedPosition)
     }
 
     override fun onViewRecycled(holder: FilesViewHolder) {
@@ -154,18 +153,20 @@ class FileAdapter(
             binding.cardView.animate().cancel()
             updateViewSettingsOnly()
 
-            if (currentFilePath == file.absolutePath) {
+            val hasKeyNow = SecurityUtils.hasCustomKey(context)
+            val fileStamp = "${file.lastModified()}_${file.length()}_$hasKeyNow"
+            if (currentFilePath == "${file.absolutePath}#$fileStamp") {
                 updateSelectionUI(selectedItems.contains(position), animate = false)
                 return
             }
             bindJob?.cancel()
-            currentFilePath = file.absolutePath
+            currentFilePath = "${file.absolutePath}#$fileStamp"
 
             // Reset state
             binding.fileIconImageView.setPadding(0, 0, 0, 0)
             binding.fileIconImageView.setImageDrawable(null)
             binding.videoPlay.visibility = View.GONE
-            binding.loadingProgress.visibility = View.VISIBLE
+            binding.loadingProgress.visibility = View.GONE
             updateSelectionUI(selectedItems.contains(position), animate = false)
 
             bindJob = lifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
@@ -312,8 +313,8 @@ class FileAdapter(
                 return
             }
 
-            // Show loading indicator while decrypting preview
-            binding.loadingProgress.visibility = View.VISIBLE
+            // Keep thumbnail loading indicator hidden to avoid scroll lag
+            binding.loadingProgress.visibility = View.GONE
             binding.fileIconImageView.setImageDrawable(null)
 
             val uri: Uri? = withContext(previewDispatcher) {
@@ -392,14 +393,47 @@ class FileAdapter(
 
             when (fileType) {
                 FileManager.FileType.AUDIO -> openAudioFile(file)
-                FileManager.FileType.NOTE -> openNoteFile(file)
-                FileManager.FileType.PDF -> openDocumentFile(file)
+                FileManager.FileType.NOTE, FileManager.FileType.PDF, FileManager.FileType.DOCUMENT -> {
+                    if (file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)) {
+                        lifecycleOwner.lifecycleScope.launch {
+                            try {
+                                val hiddenFile = hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
+                                val tempFile = withContext(Dispatchers.IO) {
+                                    if (hiddenFile != null) {
+                                        SecurityUtils.getDecryptedPreviewFile(context, hiddenFile)
+                                    } else {
+                                        val meta = SecurityUtils.readMetadataFromEncryptedFile(context, file)
+                                        val ext = meta?.originalExtension?.takeIf { it.isNotBlank() } ?: ".tmp"
+                                        val tmp = File(context.cacheDir, "preview_${file.nameWithoutExtension}$ext")
+                                        if (SecurityUtils.decryptFile(context, file, tmp)) tmp else null
+                                    }
+                                }
+                                if (tempFile != null && tempFile.exists()) {
+                                    if (fileType == FileManager.FileType.NOTE) {
+                                        openNoteFile(tempFile)
+                                    } else {
+                                        openDocumentFile(tempFile)
+                                    }
+                                } else {
+                                    Toast.makeText(context, "Unable to decrypt file", Toast.LENGTH_SHORT).show()
+                                }
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                                Toast.makeText(context, "Unable to open file", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    } else if (fileType == FileManager.FileType.NOTE) {
+                        openNoteFile(file)
+                    } else {
+                        openDocumentFile(file)
+                    }
+                }
                 FileManager.FileType.IMAGE, FileManager.FileType.VIDEO -> {
                     lifecycleOwner.lifecycleScope.launch {
                         try {
                             val hiddenFile =
                                 hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
-                            if (hiddenFile?.isEncrypted == true || file.extension == FileManager.ENCRYPTED_EXTENSION) {
+                            if (hiddenFile?.isEncrypted == true || file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)) {
                                 // Use the cached preview if available
                                 val tempFile = withContext(Dispatchers.IO) {
                                     if (hiddenFile != null) {
@@ -646,7 +680,7 @@ class FileAdapter(
                         when (fileType) {
                             FileManager.FileType.IMAGE, FileManager.FileType.VIDEO -> {
                                 val intent = Intent(context, PreviewActivity::class.java).apply {
-                                    putExtra("type", if (fileType == FileManager.FileType.IMAGE) "image" else "video")
+                                    putExtra("type", if (fileType == FileManager.FileType.IMAGE) "IMAGE" else "VIDEO")
                                     putExtra("folder", currentFolder.toString())
                                     putExtra("position", bindingAdapterPosition)
                                     putExtra("isEncrypted", false)

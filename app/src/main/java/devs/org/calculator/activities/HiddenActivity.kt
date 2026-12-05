@@ -162,8 +162,8 @@ class HiddenActivity : BaseActivity() {
                 devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_ASC
             ),
             sortOptions = listOf(
-                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_ASC to "Name (A–Z)",
-                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_DESC to "Name (Z–A)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_ASC to "Name (Ascending)",
+                devs.org.calculator.utils.SortPrefsHelper.SORT_NAME_DESC to "Name (Descending)",
                 devs.org.calculator.utils.SortPrefsHelper.SORT_DATE_DESC to "Date Created (Newest)",
                 devs.org.calculator.utils.SortPrefsHelper.SORT_DATE_ASC to "Date Created (Oldest)",
                 devs.org.calculator.utils.SortPrefsHelper.SORT_ITEMS_DESC to "Items (Most)",
@@ -395,10 +395,24 @@ class HiddenActivity : BaseActivity() {
     }
 
     private fun performFolderDeletion(selectedFolders: List<File>) {
+        val filesToDeleteFromDb = selectedFolders.flatMap { folder ->
+            if (folder.exists() && folder.isDirectory) {
+                folder.walkTopDown().filter { it.isFile }.map { it.absolutePath }.toList()
+            } else emptyList()
+        }
         var allDeleted = true
         selectedFolders.forEach { folder ->
             if (!folderManager.deleteFolder(folder)) {
                 allDeleted = false
+            }
+        }
+        if (filesToDeleteFromDb.isNotEmpty()) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                filesToDeleteFromDb.forEach { path ->
+                    fileManager.hiddenFileRepository.getHiddenFileByPath(path)?.let { entity ->
+                        fileManager.hiddenFileRepository.deleteHiddenFile(entity)
+                    }
+                }
             }
         }
 
@@ -469,6 +483,22 @@ class HiddenActivity : BaseActivity() {
             }
 
             if (oldFolder.renameTo(newFolder)) {
+                val oldPrefix = oldFolder.absolutePath + File.separator
+                val newPrefix = newFolder.absolutePath + File.separator
+                lifecycleScope.launch(Dispatchers.IO) {
+                    newFolder.walkTopDown().filter { it.isFile }.forEach { newFile ->
+                        val rel = newFile.absolutePath.removePrefix(newPrefix)
+                        val oldPath = oldPrefix + rel
+                        fileManager.hiddenFileRepository.getHiddenFileByPath(oldPath)?.let { entity ->
+                            fileManager.hiddenFileRepository.updateEncryptionStatus(
+                                oldPath,
+                                newFile.absolutePath,
+                                entity.encryptedFileName,
+                                entity.isEncrypted
+                            )
+                        }
+                    }
+                }
                 folderAdapter?.clearSelection()
                 listFolderAdapter?.clearSelection()
                 refreshCurrentView()

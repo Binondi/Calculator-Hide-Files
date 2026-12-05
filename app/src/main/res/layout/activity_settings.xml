@@ -912,74 +912,12 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                <!-- Option: Go to Calculator -->
-                <androidx.constraintlayout.widget.ConstraintLayout
-                    style="@style/optionLayout"
-                    android:padding="16dp">
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/gotomainIconBg"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        app:cardCornerRadius="20dp"
-                        app:cardElevation="0dp"
-                        app:strokeWidth="0dp"
-                        app:cardBackgroundColor="?attr/colorPrimaryContainer"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent">
-
-                        <androidx.appcompat.widget.AppCompatImageView
-                            android:id="@+id/gotomainImage"
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:layout_gravity="center"
-                            app:tint="?attr/colorOnPrimaryContainer"
-                            app:srcCompat="@drawable/ic_privacy_tip" />
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <TextView
-                        android:id="@+id/gotomainTitleText"
-                        style="@style/optionTitleText"
-                        android:layout_marginStart="14dp"
-                        android:layout_marginTop="0dp"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:text="@string/go_to_calculator"
-                        app:layout_constraintEnd_toStartOf="@id/gotomain"
-                        app:layout_constraintStart_toEndOf="@id/gotomainIconBg"
-                        app:layout_constraintTop_toTopOf="parent" />
-
-                    <TextView
-                        style="@style/optionDescriptionText"
-                        android:layout_marginStart="14dp"
-                        android:layout_marginTop="2dp"
-                        android:layout_marginBottom="0dp"
-                        android:textSize="13sp"
-                        android:text="@string/go_to_main_description"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintEnd_toStartOf="@id/gotomain"
-                        app:layout_constraintStart_toEndOf="@id/gotomainIconBg"
-                        app:layout_constraintTop_toBottomOf="@id/gotomainTitleText" />
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/gotomain"
-                        style="@style/optionSwitch"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintTop_toTopOf="parent" />
-                </androidx.constraintlayout.widget.ConstraintLayout>
-
                     <LinearLayout
                         android:id="@+id/proWrapDisguise"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:visibility="gone">
-                        <com.google.android.material.divider.MaterialDivider
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="70dp" />
 
                         <LinearLayout
                             android:id="@+id/layoutAppDisguise"
@@ -1060,7 +998,70 @@
                                 android:src="@drawable/ic_arrow_forward"
                                 app:tint="?attr/colorOnSurface" />
                         </LinearLayout>
+
+                        <com.google.android.material.divider.MaterialDivider
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="70dp" />
                     </LinearLayout>
+
+                <!-- Option: Go to Calculator -->
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    style="@style/optionLayout"
+                    android:padding="16dp">
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/gotomainIconBg"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        app:cardCornerRadius="20dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp"
+                        app:cardBackgroundColor="?attr/colorPrimaryContainer"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent">
+
+                        <androidx.appcompat.widget.AppCompatImageView
+                            android:id="@+id/gotomainImage"
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            app:tint="?attr/colorOnPrimaryContainer"
+                            app:srcCompat="@drawable/ic_privacy_tip" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <TextView
+                        android:id="@+id/gotomainTitleText"
+                        style="@style/optionTitleText"
+                        android:layout_marginStart="14dp"
+                        android:layout_marginTop="0dp"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:text="@string/go_to_calculator"
+                        app:layout_constraintEnd_toStartOf="@id/gotomain"
+                        app:layout_constraintStart_toEndOf="@id/gotomainIconBg"
+                        app:layout_constraintTop_toTopOf="parent" />
+
+                    <TextView
+                        style="@style/optionDescriptionText"
+                        android:layout_marginStart="14dp"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginBottom="0dp"
+                        android:textSize="13sp"
+                        android:text="@string/go_to_main_description"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toStartOf="@id/gotomain"
+                        app:layout_constraintStart_toEndOf="@id/gotomainIconBg"
+                        app:layout_constraintTop_toBottomOf="@id/gotomainTitleText" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/gotomain"
+                        style="@style/optionSwitch"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+                </androidx.constraintlayout.widget.ConstraintLayout>
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
@@ -1785,6 +1786,80 @@
 
                         <ImageView
                             android:id="@+id/donateChevron"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:alpha="0.4"
+                            android:src="@drawable/ic_arrow_forward"
+                            app:tint="?attr/colorOnSurface"
+                            app:layout_constraintBottom_toBottomOf="parent"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintTop_toTopOf="parent" />
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+
+                    <!-- Divider -->
+                    <com.google.android.material.divider.MaterialDivider
+                        android:id="@+id/dividerReportIssue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="70dp" />
+
+                    <!-- Option 4: Report an Issue -->
+                    <androidx.constraintlayout.widget.ConstraintLayout
+                        android:id="@+id/layoutReportIssue"
+                        style="@style/optionLayout"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:padding="16dp">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/reportIssueIconBg"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            app:cardCornerRadius="20dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp"
+                            app:cardBackgroundColor="?attr/colorPrimaryContainer"
+                            app:layout_constraintBottom_toBottomOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toTopOf="parent">
+
+                            <androidx.appcompat.widget.AppCompatImageView
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
+                                android:layout_gravity="center"
+                                app:tint="?attr/colorOnPrimaryContainer"
+                                app:srcCompat="@drawable/ic_github" />
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <TextView
+                            android:id="@+id/reportIssueTitleText"
+                            style="@style/optionTitleText"
+                            android:layout_marginStart="14dp"
+                            android:layout_marginTop="0dp"
+                            android:textSize="16sp"
+                            android:textStyle="bold"
+                            android:text="Report an Issue"
+                            app:layout_constraintEnd_toStartOf="@id/reportIssueChevron"
+                            app:layout_constraintStart_toEndOf="@id/reportIssueIconBg"
+                            app:layout_constraintTop_toTopOf="parent" />
+
+                        <TextView
+                            style="@style/optionDescriptionText"
+                            android:layout_marginStart="14dp"
+                            android:layout_marginTop="2dp"
+                            android:layout_marginBottom="0dp"
+                            android:textSize="13sp"
+                            android:text="Report bugs or share feedback on GitHub Issues"
+                            android:maxLines="2"
+                            android:ellipsize="end"
+                            app:layout_constraintBottom_toBottomOf="parent"
+                            app:layout_constraintEnd_toStartOf="@id/reportIssueChevron"
+                            app:layout_constraintStart_toEndOf="@id/reportIssueIconBg"
+                            app:layout_constraintTop_toBottomOf="@id/reportIssueTitleText" />
+
+                        <ImageView
+                            android:id="@+id/reportIssueChevron"
                             android:layout_width="20dp"
                             android:layout_height="20dp"
                             android:alpha="0.4"

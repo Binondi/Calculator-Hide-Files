@@ -18,8 +18,10 @@ fun formatResult(value: Double, precision: Int = 10): String {
         value.toLong().toDouble() == value ->
             value.toLong().toString()
 
-        else ->
-            String.format(Locale.US, "%.${precision}f", value).trimEnd('0').trimEnd('.')
+        else -> {
+            val formatted = String.format(Locale.US, "%.${precision}f", value)
+            if (formatted.contains('.')) formatted.trimEnd('0').trimEnd('.') else formatted
+        }
     }
 }
 

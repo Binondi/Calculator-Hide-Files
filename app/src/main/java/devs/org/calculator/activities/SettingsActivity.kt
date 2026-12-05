@@ -215,6 +215,14 @@ class SettingsActivity : BaseActivity() {
             DialogUtil.showDonateBottomSheet(this)
         }
 
+        binding.layoutReportIssue.setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Binondi/Calculator-Hide-Files/issues")))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not open browser", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         binding.layoutHideFileAction.setOnClickListener {
             showHideFileActionDialog()
         }
