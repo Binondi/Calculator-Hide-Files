@@ -135,6 +135,7 @@ class FileAdapter(
 
         fun resetAnimations() {
             bindJob?.cancel()
+            currentFilePath = null
             binding.root.animate().cancel()
             binding.root.scaleX = 1f
             binding.root.scaleY = 1f
@@ -155,12 +156,13 @@ class FileAdapter(
 
             val hasKeyNow = SecurityUtils.hasCustomKey(context)
             val fileStamp = "${file.lastModified()}_${file.length()}_$hasKeyNow"
-            if (currentFilePath == "${file.absolutePath}#$fileStamp") {
+            val expectedKey = "${file.absolutePath}#$fileStamp"
+            if (currentFilePath == expectedKey) {
                 updateSelectionUI(selectedItems.contains(position), animate = false)
                 return
             }
             bindJob?.cancel()
-            currentFilePath = "${file.absolutePath}#$fileStamp"
+            currentFilePath = expectedKey
 
             // Reset state
             binding.fileIconImageView.setPadding(0, 0, 0, 0)
@@ -211,7 +213,7 @@ class FileAdapter(
                         Triple(currentFileData, currentFileType, Triple(isCurrentFileEncrypted, isEncryptedFileWithoutKey, originName))
                     }
 
-                    if (currentFilePath != file.absolutePath) return@launch
+                    if (currentFilePath != expectedKey) return@launch
 
                     val currentFileData = resolved.first
                     val currentFileType = resolved.second
@@ -231,13 +233,18 @@ class FileAdapter(
                         if (showFileName || isEncryptedFileWithoutKey) View.VISIBLE else View.GONE
                     binding.shade.visibility = if (showFileName || isEncryptedFileWithoutKey) View.VISIBLE else View.GONE
 
-                    if (position != RecyclerView.NO_POSITION) {
-                        updateSelectionUI(selectedItems.contains(position))
+                    val currentPos = bindingAdapterPosition
+                    if (currentPos != RecyclerView.NO_POSITION) {
+                        updateSelectionUI(selectedItems.contains(currentPos), animate = false)
                     }
                     binding.encrypted.visibility =
                         if (isCurrentFileEncrypted) View.VISIBLE else View.GONE
 
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    if (currentFilePath == expectedKey) currentFilePath = null
+                    throw e
                 } catch (e: Exception) {
+                    if (currentFilePath == expectedKey) currentFilePath = null
                     Log.e("FileAdapter", "Error in bind: ${e.message}")
                 }
             }
