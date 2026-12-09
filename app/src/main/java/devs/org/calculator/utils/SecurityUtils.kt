@@ -56,6 +56,7 @@ object SecurityUtils {
     private const val PBKDF2_ITERATIONS = 10000
     private const val KEY_LENGTH_BITS = 256
     private const val BUFFER_SIZE = 64 * 1024
+    private val decryptLock = Any()
 
     // Legacy parameters
     private const val LEGACY_ALGORITHM = "AES"
@@ -343,10 +344,13 @@ object SecurityUtils {
             return false
         }
 
-        return if (isNewFormat(inputFile)) {
-            decryptNewFormat(context, inputFile, outputFile)
-        } else {
-            decryptLegacyFile(context, inputFile, outputFile)
+        // Decrypt strictly one file at a time (1st, then 2nd, then 3rd, ...) to avoid OOM spikes.
+        return synchronized(decryptLock) {
+            if (isNewFormat(inputFile)) {
+                decryptNewFormat(context, inputFile, outputFile)
+            } else {
+                decryptLegacyFile(context, inputFile, outputFile)
+            }
         }
     }
 
@@ -441,6 +445,12 @@ object SecurityUtils {
                 tempOutputFile.delete()
             }
             true
+        } catch (e: OutOfMemoryError) {
+            Log.e("SecurityUtils", "attemptDecryptNewFormat OOM: ${e.message}")
+            if (tempOutputFile.exists()) {
+                tempOutputFile.delete()
+            }
+            false
         } catch (e: Exception) {
             Log.w("SecurityUtils", "attemptDecryptNewFormat failed: ${e.message}")
             if (tempOutputFile.exists()) {
@@ -560,6 +570,93 @@ object SecurityUtils {
         } catch (e: Exception) {
             Log.e("SecurityUtils", "Error in getDecryptedPreviewFile: ${e.message}")
             return null
+        }
+    }
+
+    fun getDecryptedVideoThumbnail(context: Context, meta: HiddenFileEntity): File? {
+        val encryptedFile = File(meta.filePath)
+        if (!encryptedFile.exists()) {
+            return null
+        }
+
+        val previewDir = File(context.cacheDir, "previews")
+        if (!previewDir.exists()) {
+            previewDir.mkdirs()
+        }
+
+        val fileNameHash = (meta.filePath + "_" + encryptedFile.length() + "_" + encryptedFile.lastModified()).hashCode().toString()
+        val cachedThumb = File(previewDir, "thumb_${fileNameHash}.jpg")
+        if (cachedThumb.exists() && cachedThumb.length() > 0) {
+            return cachedThumb
+        }
+
+        val rawExt = meta.originalExtension.takeIf { it.isNotBlank() } ?: ".mp4"
+        val ext = if (rawExt.startsWith(".")) rawExt else ".$rawExt"
+        val tempVideo = File(previewDir, "vthumb_${fileNameHash}_${System.currentTimeMillis()}$ext")
+        val tempThumb = File(previewDir, "thumb_${fileNameHash}.jpg.tmp")
+        val retriever = android.media.MediaMetadataRetriever()
+
+        return try {
+            val decrypted = decryptFile(context, encryptedFile, tempVideo)
+            if (!decrypted || !tempVideo.exists() || tempVideo.length() == 0L) {
+                return null
+            }
+
+            var bitmap: android.graphics.Bitmap? = null
+            try {
+                retriever.setDataSource(tempVideo.absolutePath)
+                bitmap = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+                    retriever.getScaledFrameAtTime(-1L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 360)
+                        ?: retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?: retriever.getFrameAtTime()
+                } else {
+                    retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?: retriever.getFrameAtTime()
+                }
+            } catch (e: Exception) {
+                Log.w("SecurityUtils", "MediaMetadataRetriever failed for ${meta.fileName}: ${e.message}")
+            }
+
+            if (bitmap == null) {
+                bitmap = try {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        android.media.ThumbnailUtils.createVideoThumbnail(tempVideo, android.util.Size(360, 360), null)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        android.media.ThumbnailUtils.createVideoThumbnail(
+                            tempVideo.absolutePath,
+                            android.provider.MediaStore.Images.Thumbnails.MINI_KIND
+                        )
+                    }
+                } catch (e: Exception) {
+                    Log.w("SecurityUtils", "ThumbnailUtils failed for ${meta.fileName}: ${e.message}")
+                    null
+                }
+            }
+
+            if (bitmap == null) return null
+
+            FileOutputStream(tempThumb).use { out ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out)
+            }
+            bitmap.recycle()
+
+            if (tempThumb.exists() && tempThumb.length() > 0) {
+                tempThumb.renameTo(cachedThumb)
+                cachedThumb
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            Log.e("SecurityUtils", "Error in getDecryptedVideoThumbnail: ${e.message}")
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+            if (tempVideo.exists()) tempVideo.delete()
+            if (tempThumb.exists()) tempThumb.delete()
         }
     }
 
