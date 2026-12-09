@@ -79,7 +79,18 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
 
     private var progressDialog: AlertDialog? = null
 
+    init {
+        lifecycleOwner.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
+                dismissProgressDialog()
+            }
+        })
+    }
+
     private fun showProgressDialog(titleResId: Int) {
+        val act = context as? Activity
+        if (act != null && (act.isFinishing || act.isDestroyed)) return
+        dismissProgressDialog()
         val binding = EncryptionProgressDialogBinding.inflate(LayoutInflater.from(context))
         binding.title.text = context.getString(titleResId)
         progressDialog = MaterialAlertDialogBuilder(context)
@@ -90,7 +101,12 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
     }
 
     private fun dismissProgressDialog() {
-        progressDialog?.dismiss()
+        try {
+            if (progressDialog?.isShowing == true) {
+                progressDialog?.dismiss()
+            }
+        } catch (_: Exception) {
+        }
         progressDialog = null
     }
 
@@ -471,59 +487,64 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
             var failCount = 0
             val encryptedFiles = mutableMapOf<File, File>()
 
-            for (file in selectedFiles) {
-                try {
-                    val hiddenFile = hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
-                    if (hiddenFile?.isEncrypted == true) continue
-                    val originalExtension = ".${file.extension.lowercase()}"
-                    val fileType = getFileType(file)
-                    val encryptedFile = SecurityUtils.changeFileExtension(file, ENCRYPTED_EXTENSION)
-                    val metadata = SecurityUtils.EncryptedFileMetadata(
-                        originalFileName = file.name,
-                        originalExtension = originalExtension,
-                        fileType = fileType
-                    )
-                    if (SecurityUtils.encryptFile(context, file, encryptedFile, metadata)) {
-                        if (encryptedFile.exists()) {
-                            VaultMetadataStore.renameKey(file, encryptedFile)
-                            if (hiddenFile == null){
-                                hiddenFileRepository.insertHiddenFile(
-                                    HiddenFileEntity(
-                                        filePath = encryptedFile.absolutePath,
-                                        isEncrypted = true,
-                                        encryptedFileName = encryptedFile.name,
-                                        fileType = fileType,
-                                        fileName = file.name,
-                                        originalExtension = originalExtension
+            try {
+                for (file in selectedFiles) {
+                    try {
+                        val hiddenFile = hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
+                        if (hiddenFile?.isEncrypted == true) continue
+                        val originalExtension = ".${file.extension.lowercase()}"
+                        val fileType = getFileType(file)
+                        val encryptedFile = SecurityUtils.changeFileExtension(file, ENCRYPTED_EXTENSION)
+                        val metadata = SecurityUtils.EncryptedFileMetadata(
+                            originalFileName = file.name,
+                            originalExtension = originalExtension,
+                            fileType = fileType
+                        )
+                        if (SecurityUtils.encryptFile(context, file, encryptedFile, metadata)) {
+                            if (encryptedFile.exists()) {
+                                VaultMetadataStore.renameKey(file, encryptedFile)
+                                if (hiddenFile == null){
+                                    hiddenFileRepository.insertHiddenFile(
+                                        HiddenFileEntity(
+                                            filePath = encryptedFile.absolutePath,
+                                            isEncrypted = true,
+                                            encryptedFileName = encryptedFile.name,
+                                            fileType = fileType,
+                                            fileName = file.name,
+                                            originalExtension = originalExtension
+                                        )
                                     )
-                                )
-                            }else{
-                                hiddenFileRepository.updateEncryptionStatus(
-                                    filePath = hiddenFile.filePath,
-                                    newFilePath = encryptedFile.absolutePath,
-                                    encryptedFileName = encryptedFile.name,
-                                    isEncrypted = true
-                                )
-                            }
-                            if (file.delete()) {
-                                encryptedFiles[file] = encryptedFile
-                                successCount++
+                                }else{
+                                    hiddenFileRepository.updateEncryptionStatus(
+                                        filePath = hiddenFile.filePath,
+                                        newFilePath = encryptedFile.absolutePath,
+                                        encryptedFileName = encryptedFile.name,
+                                        isEncrypted = true
+                                    )
+                                }
+                                if (file.delete()) {
+                                    encryptedFiles[file] = encryptedFile
+                                    successCount++
+                                } else {
+                                    failCount++
+                                }
                             } else {
                                 failCount++
                             }
                         } else {
                             failCount++
                         }
-                    } else {
+                    } catch (e: Exception) {
                         failCount++
                     }
-                } catch (e: Exception) {
-                    failCount++
+                }
+            } finally {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
+                    dismissProgressDialog()
                 }
             }
 
             withContext(Dispatchers.Main) {
-                dismissProgressDialog()
                 when {
                     successCount > 0 && failCount == 0 -> {
                         Toast.makeText(context, "Files encrypted successfully", Toast.LENGTH_SHORT).show()

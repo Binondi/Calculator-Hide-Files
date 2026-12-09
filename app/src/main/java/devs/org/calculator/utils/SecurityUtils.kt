@@ -49,6 +49,7 @@ object SecurityUtils {
     // Magic bytes for the new AES-GCM self-contained format
     private val MAGIC = byteArrayOf('E'.code.toByte(), 'N'.code.toByte(), 'C'.code.toByte(), '3'.code.toByte())
     private const val FORMAT_VERSION: Byte = 1
+    private const val FORMAT_VERSION_CHUNKED: Byte = 2
 
     private const val GCM_TAG_LENGTH_BITS = 128
     private const val GCM_IV_LENGTH_BYTES = 12
@@ -56,6 +57,8 @@ object SecurityUtils {
     private const val PBKDF2_ITERATIONS = 10000
     private const val KEY_LENGTH_BITS = 256
     private const val BUFFER_SIZE = 64 * 1024
+    private const val CHUNK_SIZE = 1024 * 1024 // 1 MB chunks to avoid OOM on large files
+    private const val MAX_EMBEDDED_THUMB_BYTES = 512 * 1024
     private val decryptLock = Any()
 
     // Legacy parameters
@@ -161,6 +164,30 @@ object SecurityUtils {
         }
     }
 
+    fun isSingleStreamLargeV1(file: File): Boolean {
+        if (!file.exists() || file.length() <= 15L * 1024 * 1024) return false
+        val isV1 = try {
+            FileInputStream(file).use { input ->
+                val header = ByteArray(5)
+                val read = input.read(header)
+                read == 5 &&
+                    header[0] == MAGIC[0] &&
+                    header[1] == MAGIC[1] &&
+                    header[2] == MAGIC[2] &&
+                    header[3] == MAGIC[3] &&
+                    header[4] == FORMAT_VERSION
+            }
+        } catch (_: Exception) {
+            false
+        }
+        if (!isV1) return false
+
+        val runtime = Runtime.getRuntime()
+        val usedMemory = runtime.totalMemory() - runtime.freeMemory()
+        val availableHeap = runtime.maxMemory() - usedMemory
+        return availableHeap < (file.length() * 2.2).toLong()
+    }
+
     // ==========================================
     // Metadata Header Inspection (Fast, ~1ms)
     // ==========================================
@@ -196,7 +223,7 @@ object SecurityUtils {
                 if (!magic.contentEquals(MAGIC)) return null
 
                 val version = dis.readByte()
-                if (version != FORMAT_VERSION) return null
+                if (version != FORMAT_VERSION && version != FORMAT_VERSION_CHUNKED) return null
 
                 val salt = ByteArray(SALT_LENGTH_BYTES)
                 dis.readFully(salt)
@@ -229,6 +256,102 @@ object SecurityUtils {
             }
         } catch (_: Exception) {
             null
+        }
+    }
+
+    fun readThumbnailBytesFromEncryptedFile(context: Context, file: File): ByteArray? {
+        attemptReadThumbnailBytes(context, file, getMasterKeyString(context))?.let { return it }
+
+        if (hasCustomKey(context)) {
+            attemptReadThumbnailBytes(context, file, getDeviceMasterKeyString(context))?.let { return it }
+        }
+        val keyStore = context.getSharedPreferences("keystore", Context.MODE_PRIVATE)
+        val previousKeys = keyStore.getStringSet("previous_custom_keys", emptySet()).orEmpty()
+        for (oldKey in previousKeys) {
+            if (oldKey.isNotBlank()) {
+                attemptReadThumbnailBytes(context, file, oldKey)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun attemptReadThumbnailBytes(context: Context, file: File, masterKey: String): ByteArray? {
+        if (!file.exists() || file.length() < 64) return null
+        return try {
+            FileInputStream(file).use { fis ->
+                val dis = DataInputStream(fis)
+                val magic = ByteArray(4)
+                dis.readFully(magic)
+                if (!magic.contentEquals(MAGIC)) return null
+
+                val version = dis.readByte()
+                if (version != FORMAT_VERSION_CHUNKED) return null
+
+                val salt = ByteArray(SALT_LENGTH_BYTES)
+                dis.readFully(salt)
+
+                val metaIv = ByteArray(GCM_IV_LENGTH_BYTES)
+                dis.readFully(metaIv)
+
+                val metaLen = dis.readInt()
+                if (metaLen <= 0 || metaLen > 64 * 1024) return null
+                val encMeta = ByteArray(metaLen)
+                dis.readFully(encMeta)
+
+                val thumbLen = dis.readInt()
+                if (thumbLen <= 0 || thumbLen > MAX_EMBEDDED_THUMB_BYTES) return null
+
+                val thumbIv = ByteArray(GCM_IV_LENGTH_BYTES)
+                dis.readFully(thumbIv)
+                val encThumb = ByteArray(thumbLen)
+                dis.readFully(encThumb)
+
+                val secretKey = derivePbkdf2Key(context, salt, masterKey)
+                val thumbCipher = Cipher.getInstance("AES/GCM/NoPadding")
+                thumbCipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, thumbIv))
+                thumbCipher.doFinal(encThumb)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun extractVideoThumbnailJpeg(videoFile: File): ByteArray? {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(videoFile.absolutePath)
+            var bitmap: android.graphics.Bitmap? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+                retriever.getScaledFrameAtTime(-1L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 360)
+                    ?: retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: retriever.getFrameAtTime()
+            } else {
+                retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: retriever.getFrameAtTime()
+            }
+            if (bitmap == null) {
+                bitmap = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    android.media.ThumbnailUtils.createVideoThumbnail(videoFile, android.util.Size(360, 360), null)
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.media.ThumbnailUtils.createVideoThumbnail(
+                        videoFile.absolutePath,
+                        android.provider.MediaStore.Images.Thumbnails.MINI_KIND
+                    )
+                }
+            }
+            if (bitmap == null) return null
+            val baos = java.io.ByteArrayOutputStream()
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, baos)
+            bitmap.recycle()
+            val bytes = baos.toByteArray()
+            if (bytes.isNotEmpty() && bytes.size <= MAX_EMBEDDED_THUMB_BYTES - 32) bytes else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -277,39 +400,65 @@ object SecurityUtils {
             metaCipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, metaIv))
             val encMeta = metaCipher.doFinal(metaJson)
 
-            // 2. Stream-encrypt file payload
+            // 1b. Extract and encrypt embedded thumbnail for videos (instant grid previews without decrypting video)
+            val plainThumbBytes = if (fileType == FileManager.FileType.VIDEO) {
+                extractVideoThumbnailJpeg(inputFile)
+            } else null
+            val thumbIv: ByteArray?
+            val encThumb: ByteArray?
+            if (plainThumbBytes != null) {
+                thumbIv = ByteArray(GCM_IV_LENGTH_BYTES).also { random.nextBytes(it) }
+                val thumbCipher = Cipher.getInstance("AES/GCM/NoPadding")
+                thumbCipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, thumbIv))
+                encThumb = thumbCipher.doFinal(plainThumbBytes)
+            } else {
+                thumbIv = null
+                encThumb = null
+            }
+
+            // 2. Chunk-encrypt file payload (1 MB chunks with isLastChunk AAD binding)
             val payloadCipher = Cipher.getInstance("AES/GCM/NoPadding")
-            payloadCipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, payloadIv))
 
             FileOutputStream(tempOutputFile).use { fos ->
                 val dos = DataOutputStream(fos)
 
                 // Write header
                 dos.write(MAGIC)
-                dos.writeByte(FORMAT_VERSION.toInt())
+                dos.writeByte(FORMAT_VERSION_CHUNKED.toInt())
                 dos.write(salt)
                 dos.write(metaIv)
                 dos.writeInt(encMeta.size)
                 dos.write(encMeta)
+                if (encThumb != null && thumbIv != null) {
+                    dos.writeInt(encThumb.size)
+                    dos.write(thumbIv)
+                    dos.write(encThumb)
+                } else {
+                    dos.writeInt(0)
+                }
                 dos.write(payloadIv)
-                dos.flush()
 
-                // Encrypt payload
+                // Encrypt payload in 1 MB chunks
+                val totalLen = inputFile.length()
+                var totalRead = 0L
                 FileInputStream(inputFile).use { fis ->
-                    val inBuffer = ByteArray(BUFFER_SIZE)
-                    var bytesRead: Int
-                    while (fis.read(inBuffer).also { bytesRead = it } != -1) {
-                        val outBuffer = payloadCipher.update(inBuffer, 0, bytesRead)
-                        if (outBuffer != null && outBuffer.isNotEmpty()) {
-                            fos.write(outBuffer)
-                        }
+                    val inBuffer = ByteArray(CHUNK_SIZE)
+                    var chunkIndex = 0
+                    while (true) {
+                        val bytesRead = readUpTo(fis, inBuffer)
+                        if (bytesRead <= 0) break
+                        totalRead += bytesRead
+                        val isLast: Byte = if (totalRead >= totalLen) 1 else 0
+                        val chunkIv = deriveChunkIv(payloadIv, chunkIndex)
+                        payloadCipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, chunkIv))
+                        payloadCipher.updateAAD(chunkAad(chunkIndex, isLast))
+                        val encryptedChunk = payloadCipher.doFinal(inBuffer, 0, bytesRead)
+                        dos.writeInt(encryptedChunk.size)
+                        dos.write(encryptedChunk)
+                        chunkIndex++
                     }
                 }
-                val finalBytes = payloadCipher.doFinal()
-                if (finalBytes != null && finalBytes.isNotEmpty()) {
-                    fos.write(finalBytes)
-                }
-                fos.flush()
+                dos.flush()
             }
 
             if (!tempOutputFile.exists() || tempOutputFile.length() == 0L) {
@@ -326,6 +475,12 @@ object SecurityUtils {
                 tempOutputFile.delete()
             }
             true
+        } catch (e: OutOfMemoryError) {
+            Log.e("SecurityUtils", "Encryption OOM: ${e.message}")
+            if (tempOutputFile.exists()) {
+                tempOutputFile.delete()
+            }
+            false
         } catch (e: Exception) {
             Log.e("SecurityUtils", "Encryption failed: ${e.message}")
             if (tempOutputFile.exists()) {
@@ -392,7 +547,7 @@ object SecurityUtils {
                 if (!magic.contentEquals(MAGIC)) return false
 
                 val version = dis.readByte()
-                if (version != FORMAT_VERSION) return false
+                if (version != FORMAT_VERSION && version != FORMAT_VERSION_CHUNKED) return false
 
                 val salt = ByteArray(SALT_LENGTH_BYTES)
                 dis.readFully(salt)
@@ -407,25 +562,64 @@ object SecurityUtils {
                 val encMeta = ByteArray(metaLen)
                 dis.readFully(encMeta)
 
+                if (version == FORMAT_VERSION_CHUNKED) {
+                    val thumbLen = dis.readInt()
+                    if (thumbLen < 0 || thumbLen > MAX_EMBEDDED_THUMB_BYTES) return false
+                    if (thumbLen > 0) {
+                        val skipBuf = ByteArray(GCM_IV_LENGTH_BYTES + thumbLen)
+                        dis.readFully(skipBuf)
+                    }
+                }
+
                 val payloadIv = ByteArray(GCM_IV_LENGTH_BYTES)
                 dis.readFully(payloadIv)
 
                 val secretKey = derivePbkdf2Key(context, salt, masterKey)
                 val payloadCipher = Cipher.getInstance("AES/GCM/NoPadding")
-                payloadCipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, payloadIv))
 
                 FileOutputStream(tempOutputFile).use { fos ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    var bytesRead: Int
-                    while (fis.read(buffer).also { bytesRead = it } != -1) {
-                        val outBuffer = payloadCipher.update(buffer, 0, bytesRead)
-                        if (outBuffer != null && outBuffer.isNotEmpty()) {
-                            fos.write(outBuffer)
+                    if (version == FORMAT_VERSION_CHUNKED) {
+                        var chunkLen = try {
+                            dis.readInt()
+                        } catch (_: java.io.EOFException) {
+                            return false
                         }
-                    }
-                    val finalBytes = payloadCipher.doFinal()
-                    if (finalBytes != null && finalBytes.isNotEmpty()) {
-                        fos.write(finalBytes)
+                        var chunkIndex = 0
+                        while (true) {
+                            if (chunkLen <= 16 || chunkLen > CHUNK_SIZE + 64) {
+                                return false
+                            }
+                            val encChunk = ByteArray(chunkLen)
+                            dis.readFully(encChunk)
+                            val nextChunkLen = try {
+                                dis.readInt()
+                            } catch (_: java.io.EOFException) {
+                                -1
+                            }
+                            val isLast: Byte = if (nextChunkLen == -1) 1 else 0
+                            val chunkIv = deriveChunkIv(payloadIv, chunkIndex)
+                            payloadCipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, chunkIv))
+                            payloadCipher.updateAAD(chunkAad(chunkIndex, isLast))
+                            val plainChunk = payloadCipher.doFinal(encChunk)
+                            fos.write(plainChunk)
+                            if (nextChunkLen == -1) break
+                            chunkLen = nextChunkLen
+                            chunkIndex++
+                        }
+                    } else {
+                        payloadCipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, payloadIv))
+                        val buffer = ByteArray(BUFFER_SIZE)
+                        var bytesRead: Int
+                        while (fis.read(buffer).also { bytesRead = it } != -1) {
+                            val outBuffer = payloadCipher.update(buffer, 0, bytesRead)
+                            if (outBuffer != null && outBuffer.isNotEmpty()) {
+                                fos.write(outBuffer)
+                            }
+                        }
+                        val finalBytes = payloadCipher.doFinal()
+                        if (finalBytes != null && finalBytes.isNotEmpty()) {
+                            fos.write(finalBytes)
+                        }
                     }
                     fos.flush()
                 }
@@ -458,6 +652,33 @@ object SecurityUtils {
             }
             false
         }
+    }
+
+    private fun deriveChunkIv(baseIv: ByteArray, chunkIndex: Int): ByteArray {
+        val iv = baseIv.copyOf()
+        iv[8] = (iv[8].toInt() xor ((chunkIndex ushr 24) and 0xFF)).toByte()
+        iv[9] = (iv[9].toInt() xor ((chunkIndex ushr 16) and 0xFF)).toByte()
+        iv[10] = (iv[10].toInt() xor ((chunkIndex ushr 8) and 0xFF)).toByte()
+        iv[11] = (iv[11].toInt() xor (chunkIndex and 0xFF)).toByte()
+        return iv
+    }
+
+    private fun chunkAad(chunkIndex: Int, isLastChunk: Byte): ByteArray = byteArrayOf(
+        (chunkIndex ushr 24).toByte(),
+        (chunkIndex ushr 16).toByte(),
+        (chunkIndex ushr 8).toByte(),
+        chunkIndex.toByte(),
+        isLastChunk
+    )
+
+    private fun readUpTo(input: java.io.InputStream, buffer: ByteArray): Int {
+        var total = 0
+        while (total < buffer.size) {
+            val read = input.read(buffer, total, buffer.size - total)
+            if (read == -1) break
+            total += read
+        }
+        return total
     }
 
     private fun decryptLegacyFile(context: Context, inputFile: File, outputFile: File): Boolean {

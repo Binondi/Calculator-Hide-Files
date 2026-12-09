@@ -350,17 +350,23 @@ class FileAdapter(
             binding.loadingProgress.visibility = View.GONE
             binding.fileIconImageView.setImageDrawable(null)
 
-            val uri: Uri? = withContext(previewDispatcher) {
+            val model: Any? = withContext(previewDispatcher) {
                 try {
-                    val decryptedFile = if (isVideo) {
-                        SecurityUtils.getDecryptedVideoThumbnail(context, metadata)
+                    if (isVideo) {
+                        // 1. Try instant in-memory encrypted header thumbnail (v2 files; 0 disk plaintext)
+                        SecurityUtils.readThumbnailBytesFromEncryptedFile(context, file)?.let { return@withContext it }
+                        // 2. Fallback for legacy / v1 videos
+                        if (SecurityUtils.isSingleStreamLargeV1(file)) return@withContext null
+                        val thumbFile = SecurityUtils.getDecryptedVideoThumbnail(context, metadata)
+                        if (thumbFile != null && thumbFile.exists() && thumbFile.length() > 0) {
+                            getUriForPreviewFile(context, thumbFile)
+                        } else null
                     } else {
-                        getDecryptedPreviewFile(context, metadata)
-                    }
-                    if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
-                        getUriForPreviewFile(context, decryptedFile)
-                    } else {
-                        null
+                        if (SecurityUtils.isSingleStreamLargeV1(file)) return@withContext null
+                        val decryptedFile = getDecryptedPreviewFile(context, metadata)
+                        if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
+                            getUriForPreviewFile(context, decryptedFile)
+                        } else null
                     }
                 } catch (e: Exception) {
                     Log.e("FileAdapter", "Error decrypting preview: ${e.message}")
@@ -370,12 +376,12 @@ class FileAdapter(
 
             binding.loadingProgress.visibility = View.GONE
 
-            if (uri != null) {
+            if (model != null) {
                 try {
                     Glide.with(context)
-                        .load(uri)
+                        .load(model)
                         .centerCrop()
-                        .diskCacheStrategy(DiskCacheStrategy.ALL)
+                        .diskCacheStrategy(if (model is ByteArray) DiskCacheStrategy.NONE else DiskCacheStrategy.ALL)
                         .error(R.drawable.encrypted)
                         .into(binding.fileIconImageView)
                 } catch (e: Exception) {
