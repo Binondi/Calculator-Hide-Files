@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Base.Theme.Calculator" parent="Theme.Material3.DynamicColors.Dark.NoActionBar">
+    <style name="Base.Theme.Calculator" parent="Theme.Material3Expressive.DynamicColors.Dark.NoActionBar">
 
         <item name="colorPrimary">@color/md_theme_primary</item>
         <item name="colorOnPrimary">@color/md_theme_onPrimary</item>

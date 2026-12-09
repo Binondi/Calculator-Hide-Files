@@ -41,9 +41,15 @@ import java.io.File
 
 class FileManager(private val context: Context, private val lifecycleOwner: LifecycleOwner) {
     private val intentSenderLauncher: ActivityResultLauncher<IntentSenderRequest>? =
-        (lifecycleOwner as? androidx.activity.ComponentActivity)?.registerForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()
-        ) { _ -> }
+        if (lifecycleOwner is androidx.activity.ComponentActivity &&
+            !lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        ) {
+            lifecycleOwner.registerForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()
+            ) { _ -> }
+        } else {
+            null
+        }
     val intent = Intent()
     val hiddenFileRepository: HiddenFileRepository by lazy {
         HiddenFileRepository(AppDatabase.getDatabase(context).hiddenFileDao())
@@ -57,6 +63,18 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
         const val DOCS_DIR = "documents"
         const val NOTES_DIR = "notes"
         const val ENCRYPTED_EXTENSION = ".enc"
+
+        fun getFileType(file: File): FileType {
+            val extension = file.extension.lowercase()
+            return when (extension) {
+                "jpg", "jpeg", "png", "gif", "bmp", "webp" -> FileType.IMAGE
+                "mp4", "avi", "mkv", "mov", "wmv", "flv", "webm", "3gp" -> FileType.VIDEO
+                "mp3", "wav", "flac", "aac", "ogg", "m4a", "opus", "wma", "amr", "3ga", "mid", "midi" -> FileType.AUDIO
+                "txt" -> FileType.NOTE
+                "pdf" -> FileType.PDF
+                else -> FileType.DOCUMENT
+            }
+        }
     }
 
     private var progressDialog: AlertDialog? = null
@@ -266,9 +284,13 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
                         intentSender?.let { sender ->
                             withContext(Dispatchers.Main) {
                                 (context.applicationContext as? CalculatorApp)?.isWaitingForResult = true
-                                intentSenderLauncher?.launch(
-                                    IntentSenderRequest.Builder(sender).build()
-                                )
+                                if (intentSenderLauncher != null) {
+                                    intentSenderLauncher.launch(
+                                        IntentSenderRequest.Builder(sender).build()
+                                    )
+                                } else if (context is Activity) {
+                                    context.startIntentSenderForResult(sender, 1001, null, 0, 0, 0)
+                                }
                             }
                         }
                     }
@@ -429,17 +451,7 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
         }
     }
 
-    fun getFileType(file: File): FileType {
-        val extension = file.extension.lowercase()
-        return when (extension) {
-            "jpg", "jpeg", "png", "gif", "bmp", "webp" -> FileType.IMAGE
-            "mp4", "avi", "mkv", "mov", "wmv", "flv", "webm", "3gp" -> FileType.VIDEO
-            "mp3", "wav", "flac", "aac", "ogg", "m4a", "opus", "wma", "amr", "3ga", "mid", "midi" -> FileType.AUDIO
-            "txt" -> FileType.NOTE
-            "pdf" -> FileType.PDF
-            else -> FileType.DOCUMENT
-        }
-    }
+    fun getFileType(file: File): FileType = Companion.getFileType(file)
 
 
     enum class FileType(val dirName: String) {

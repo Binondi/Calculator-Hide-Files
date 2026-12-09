@@ -65,7 +65,16 @@ class FileAdapter(
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastAnimatedPosition = -1
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val previewDispatcher = Dispatchers.IO.limitedParallelism(3)
+    private val previewDispatcher = Dispatchers.IO.limitedParallelism(1)
+    private val resolvedCache = java.util.concurrent.ConcurrentHashMap<String, ResolvedFileMeta>()
+
+    private data class ResolvedFileMeta(
+        val fileData: HiddenFileEntity?,
+        val fileType: FileManager.FileType,
+        val isEncrypted: Boolean,
+        val isEncryptedWithoutKey: Boolean,
+        val originName: String?
+    )
 
     fun updateViewSettings(showFileName: Boolean, cornerRadius: Int) {
         this.showFileName = showFileName
@@ -136,6 +145,10 @@ class FileAdapter(
         fun resetAnimations() {
             bindJob?.cancel()
             currentFilePath = null
+            try {
+                Glide.with(context).clear(binding.fileIconImageView)
+            } catch (_: Exception) {
+            }
             binding.root.animate().cancel()
             binding.root.scaleX = 1f
             binding.root.scaleY = 1f
@@ -173,14 +186,16 @@ class FileAdapter(
 
             bindJob = lifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
                 try {
-                    val resolved = withContext(Dispatchers.IO) {
+                    val resolved = resolvedCache[expectedKey] ?: withContext(previewDispatcher) {
                         var currentFileData = hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
                         val isEncExt = file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)
                         var isEncryptedFileWithoutKey = false
 
                         if (isEncExt) {
                             val isNewFmt = SecurityUtils.isNewFormat(file)
-                            val headerMeta = if (currentFileData == null || isNewFmt) {
+                            // Avoid expensive PBKDF2 header decryption when DB metadata is already present and a custom key is set.
+                            val shouldReadHeader = currentFileData == null || (isNewFmt && !hasKeyNow)
+                            val headerMeta = if (shouldReadHeader) {
                                 SecurityUtils.readMetadataFromEncryptedFile(context, file)
                             } else {
                                 null
@@ -199,25 +214,35 @@ class FileAdapter(
                                 currentFileData = newEntity
                             }
 
-                            if (isNewFmt && headerMeta == null) {
+                            if (isNewFmt && !hasKeyNow && headerMeta == null) {
                                 isEncryptedFileWithoutKey = true
                             }
                         }
 
                         val currentFileType = currentFileData?.fileType
-                            ?: FileManager(context, lifecycleOwner).getFileType(file)
+                            ?: FileManager.getFileType(file)
                         val isCurrentFileEncrypted =
                             currentFileData?.isEncrypted ?: (file.extension == "enc")
                         val originName = VaultMetadataStore.getMetadata(file)?.originalName
 
-                        Triple(currentFileData, currentFileType, Triple(isCurrentFileEncrypted, isEncryptedFileWithoutKey, originName))
+                        ResolvedFileMeta(
+                            fileData = currentFileData,
+                            fileType = currentFileType,
+                            isEncrypted = isCurrentFileEncrypted,
+                            isEncryptedWithoutKey = isEncryptedFileWithoutKey,
+                            originName = originName
+                        ).also {
+                            resolvedCache[expectedKey] = it
+                        }
                     }
 
                     if (currentFilePath != expectedKey) return@launch
 
-                    val currentFileData = resolved.first
-                    val currentFileType = resolved.second
-                    val (isCurrentFileEncrypted, isEncryptedFileWithoutKey, originName) = resolved.third
+                    val currentFileData = resolved.fileData
+                    val currentFileType = resolved.fileType
+                    val isCurrentFileEncrypted = resolved.isEncrypted
+                    val isEncryptedFileWithoutKey = resolved.isEncryptedWithoutKey
+                    val originName = resolved.originName
 
                     setupClickListeners(file, currentFileType, isEncryptedFileWithoutKey)
                     setupDisplay(file, currentFileType, isCurrentFileEncrypted, currentFileData, isEncryptedFileWithoutKey)
@@ -271,7 +296,7 @@ class FileAdapter(
                     binding.fileIconImageView.setPadding(0, 0, 0, 0)
 
                     if (isCurrentFileEncrypted) {
-                        loadEncryptedThumbnail(metadata, isVideo = (type == FileManager.FileType.VIDEO))
+                        loadEncryptedThumbnail(file, metadata, isVideo = (type == FileManager.FileType.VIDEO))
                     } else {
                         binding.loadingProgress.visibility = View.GONE
                         Glide.with(context)
@@ -312,6 +337,7 @@ class FileAdapter(
         }
         
         private suspend fun loadEncryptedThumbnail(
+            file: File,
             metadata: HiddenFileEntity?,
             isVideo: Boolean,
         ) {
@@ -326,7 +352,11 @@ class FileAdapter(
 
             val uri: Uri? = withContext(previewDispatcher) {
                 try {
-                    val decryptedFile = getDecryptedPreviewFile(context, metadata)
+                    val decryptedFile = if (isVideo) {
+                        SecurityUtils.getDecryptedVideoThumbnail(context, metadata)
+                    } else {
+                        getDecryptedPreviewFile(context, metadata)
+                    }
                     if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
                         getUriForPreviewFile(context, decryptedFile)
                     } else {
@@ -788,6 +818,7 @@ class FileAdapter(
     }
 
     fun cleanup() {
+        resolvedCache.clear()
         try {
             if (!fileExecutor.isShutdown) fileExecutor.shutdown()
         } catch (_: Exception) {

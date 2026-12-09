@@ -261,21 +261,21 @@
 
                                 <Button
                                     android:id="@+id/chooseThemeAutoButton"
-                                    style="@style/Widget.Material3.Button.OutlinedButton"
+                                    style="@style/Widget.Material3Expressive.Button.OutlinedButton"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/system_default" />
 
                                 <Button
                                     android:id="@+id/chooseThemeLightButton"
-                                    style="@style/Widget.Material3.Button.OutlinedButton"
+                                    style="@style/Widget.Material3Expressive.Button.OutlinedButton"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/light" />
 
                                 <Button
                                     android:id="@+id/chooseThemeDarkButton"
-                                    style="@style/Widget.Material3.Button.OutlinedButton"
+                                    style="@style/Widget.Material3Expressive.Button.OutlinedButton"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/dark" />

@@ -84,6 +84,7 @@ class ViewFolderActivity : BaseActivity() {
 
     private var dialogShowTime: Long = 0
     private val MINIMUM_DIALOG_DURATION = 1200L
+    private var isInitialLoad = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -337,25 +338,38 @@ class ViewFolderActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (isInitialLoad) {
+            isInitialLoad = false
+            return
+        }
         refreshCurrentFolder()
     }
 
     fun openFolder(folder: File) {
-        if (!folder.exists()) {
-            folder.mkdirs()
-            File(folder, ".nomedia").createNewFile()
-        }
-
-        val files = folderManager.getFilesInFolder(folder)
         binding.toolBar.title = folder.name
-        updateSetKeyBanner(files)
+        lifecycleScope.launch {
+            val (files, shouldShowBanner) = withContext(Dispatchers.IO) {
+                if (!folder.exists()) {
+                    folder.mkdirs()
+                    File(folder, ".nomedia").createNewFile()
+                }
+                val loadedFiles = devs.org.calculator.utils.SortPrefsHelper.sortFiles(
+                    this@ViewFolderActivity,
+                    folderManager.getFilesInFolder(folder)
+                )
+                val showBanner = checkShouldShowSetKeyBanner(loadedFiles)
+                loadedFiles to showBanner
+            }
 
-        if (files.isNotEmpty()) {
-            showFileList(files, folder)
-        } else {
-            showEmptyState()
+            if (isFinishing || isDestroyed) return@launch
+            updateSetKeyBanner(shouldShowBanner)
+            if (files.isNotEmpty()) {
+                showFileList(files, folder)
+            } else {
+                showEmptyState()
+            }
+            binding.swipeLayout.isRefreshing = false
         }
-        binding.swipeLayout.isRefreshing = false
     }
 
     private fun showEmptyState() {
@@ -454,6 +468,7 @@ class ViewFolderActivity : BaseActivity() {
             submitList(sortedFiles)
         }
 
+        binding.recyclerView.setItemViewCacheSize(20)
         binding.recyclerView.itemAnimator = TelegramAnimations.createTelegramItemAnimator()
         binding.recyclerView.adapter = fileAdapter
         binding.swipeLayout.visibility = View.VISIBLE
@@ -774,37 +789,45 @@ class ViewFolderActivity : BaseActivity() {
         currentFolder?.let { folder ->
             lifecycleScope.launch {
                 try {
-                    val files = devs.org.calculator.utils.SortPrefsHelper.sortFiles(
-                        this@ViewFolderActivity,
-                        folderManager.getFilesInFolder(folder)
-                    )
-                    mainHandler.post {
-                        updateSetKeyBanner(files)
-                        if (files.isNotEmpty()) {
-                            binding.swipeLayout.visibility = View.VISIBLE
-                            binding.noItems.visibility = View.GONE
+                    val (files, shouldShowBanner) = withContext(Dispatchers.IO) {
+                        val loadedFiles = devs.org.calculator.utils.SortPrefsHelper.sortFiles(
+                            this@ViewFolderActivity,
+                            folderManager.getFilesInFolder(folder)
+                        )
+                        val showBanner = checkShouldShowSetKeyBanner(loadedFiles)
+                        loadedFiles to showBanner
+                    }
 
-                            val currentFiles = fileAdapter?.currentList ?: emptyList()
-                            val hasChanges = files.size != currentFiles.size ||
-                                    files.zip(currentFiles).any { (a, b) -> a.absolutePath != b.absolutePath }
+                    if (isFinishing || isDestroyed) return@launch
+                    updateSetKeyBanner(shouldShowBanner)
+                    if (files.isNotEmpty()) {
+                        binding.swipeLayout.visibility = View.VISIBLE
+                        binding.noItems.visibility = View.GONE
 
-                            if (hasChanges) {
+                        val currentFiles = fileAdapter?.currentList ?: emptyList()
+                        val hasChanges = files.size != currentFiles.size ||
+                                files.zip(currentFiles).any { (a, b) -> a.absolutePath != b.absolutePath }
+
+                        if (hasChanges) {
+                            if (fileAdapter == null) {
+                                showFileList(files, folder)
+                            } else {
                                 fileAdapter?.submitList(files.toMutableList())
                             }
-
-                            fileAdapter?.let { adapter ->
-                                if (adapter.isInSelectionMode()) {
-                                    showFileSelectionIcons()
-                                } else {
-                                    showFileViewIcons()
-                                }
-                            }
-                        } else {
-                            showEmptyState()
                         }
+
+                        fileAdapter?.let { adapter ->
+                            if (adapter.isInSelectionMode()) {
+                                showFileSelectionIcons()
+                            } else {
+                                showFileViewIcons()
+                            }
+                        }
+                    } else {
+                        showEmptyState()
                     }
                 } catch (_: Exception) {
-                    mainHandler.post {
+                    if (!isFinishing && !isDestroyed) {
                         showEmptyState()
                     }
                 }
@@ -812,14 +835,16 @@ class ViewFolderActivity : BaseActivity() {
         }
     }
 
-    private fun updateSetKeyBanner(files: List<File>) {
-        val hasLockedFiles = files.any {
+    private fun checkShouldShowSetKeyBanner(files: List<File>): Boolean {
+        if (SecurityUtils.hasCustomKey(this)) return false
+        return files.any {
             it.name.endsWith(ENCRYPTED_EXTENSION) &&
                 SecurityUtils.isNewFormat(it) &&
                 SecurityUtils.readMetadataFromEncryptedFile(this, it) == null
         }
-        val shouldShowBanner = hasLockedFiles && !SecurityUtils.hasCustomKey(this)
+    }
 
+    private fun updateSetKeyBanner(shouldShowBanner: Boolean) {
         if (shouldShowBanner) {
             binding.cardSetKeyBanner.visibility = View.VISIBLE
             binding.cardSetKeyBanner.setOnClickListener {

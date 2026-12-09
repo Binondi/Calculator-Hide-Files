@@ -70,7 +70,7 @@ class ImagePreviewAdapter(
 
     override fun onBindViewHolder(holder: ImageViewHolder, position: Int) {
         val imageUrl = images[position]
-        val fileType = FileManager(context,lifecycleOwner).getFileType(imageUrl)
+        val fileType = FileManager.getFileType(imageUrl)
         stopAndResetCurrentAudio()
 
         holder.bind(imageUrl, position,fileType)
@@ -535,7 +535,7 @@ class ImagePreviewAdapter(
                         }
                     }
                 } else {
-                    val fileType = FileManager(context, lifecycleOwner).getFileType(nextFile)
+                    val fileType = FileManager.getFileType(nextFile)
                     if (fileType == FileManager.FileType.VIDEO) {
                         val videoUri = Uri.fromFile(nextFile)
                         binding.videoView.setVideoURI(videoUri)
