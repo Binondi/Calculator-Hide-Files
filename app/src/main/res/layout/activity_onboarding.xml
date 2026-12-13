@@ -7,7 +7,6 @@
     android:background="?attr/colorSurface"
     android:orientation="vertical">
 
-    <!-- Top App Bar / Toolbar -->
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
@@ -16,7 +15,6 @@
         app:titleCentered="true"
         app:titleTextAppearance="?attr/textAppearanceTitleMedium">
 
-        <!-- Skip Button (Visible on first onboarding, hidden if opened from settings) -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSkip"
             style="@style/Widget.Material3.Button.TextButton"
@@ -29,14 +27,12 @@
             android:textSize="14sp" />
     </com.google.android.material.appbar.MaterialToolbar>
 
-    <!-- ViewPager2 for swipeable feature pages -->
     <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/viewPager"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <!-- Bottom Navigation & Dot Indicators -->
     <LinearLayout
         android:id="@+id/bottomBar"
         android:layout_width="match_parent"
@@ -48,7 +44,6 @@
         android:paddingHorizontal="24dp"
         android:paddingVertical="16dp">
 
-        <!-- Previous Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnPrevious"
             style="@style/Widget.Material3.Button.TextButton"
@@ -59,7 +54,6 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
-        <!-- Dot Indicators Container (Centered) -->
         <LinearLayout
             android:id="@+id/layoutDots"
             android:layout_width="0dp"
@@ -68,7 +62,6 @@
             android:gravity="center"
             android:orientation="horizontal" />
 
-        <!-- Next / Get Started Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnNext"
             android:layout_width="wrap_content"

@@ -302,7 +302,7 @@
     <string name="play_sound_on_button_press">Play sound on button press</string>
     <string name="vibration_haptic">Vibration Haptic</string>
     <string name="vibrate_on_button_press">Vibrate on button press</string>
-    <string name="about_description">About app, support, creadits</string>
+    <string name="about_description">About app, support, credits</string>
     <string name="about">About</string>
     <string name="dev_name">Created By Binondi Borthakur</string>
     <string name="donate">Donate</string>
@@ -334,7 +334,7 @@
     <string name="corner_radius">Corner Radius</string>
     <string name="span_count">Span Count</string>
     <string name="columns">Columns</string>
-    <string name="made_with_heart">Made with ❤️ by devs.org</string>
+    <string name="made_with_heart">Made with ❤️ by Binondi</string>
     <string name="copyright_text">© 2024 Calculator Vault</string>
     <string name="setup_pin_title">Create Vault PIN</string>
     <string name="setup_pin_subtitle">Set a numeric PIN to protect your secret files. You will enter this PIN on the calculator and tap \'=\' to unlock.</string>

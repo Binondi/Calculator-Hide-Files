@@ -38,16 +38,253 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/videoLoadingIndicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:indeterminate="true"
+            android:visibility="gone"
+            app:indicatorColor="@color/white"
+            app:indicatorSize="48dp"
+            app:trackColor="#33FFFFFF"
+            app:trackThickness="4dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnFullscreen"
             style="@style/Widget.Material3.Button.IconButton.Filled"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_margin="16dp"
-            android:visibility="visible"
+            android:visibility="gone"
             app:icon="@drawable/ic_fullscreen"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
+
+        <!-- Custom Video Controls Overlay -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/videoControlsOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone"
+            android:clickable="false"
+            android:focusable="false">
+
+            <!-- Center Transport Controls: Rewind 10s, Play/Pause, Forward 10s -->
+            <LinearLayout
+                android:id="@+id/videoCenterControls"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/videoRewind10Card"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:layout_marginEnd="16dp"
+                    app:cardCornerRadius="21dp"
+                    app:cardElevation="4dp"
+                    app:strokeWidth="1dp"
+                    app:strokeColor="#33FFFFFF"
+                    app:cardBackgroundColor="#991C1C1E">
+
+                    <ImageView
+                        android:id="@+id/videoRewind10"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_replay_10"
+                        app:tint="@color/white"
+                        android:contentDescription="@null" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/videoCenterPlayPauseCard"
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    app:cardCornerRadius="27dp"
+                    app:cardElevation="6dp"
+                    app:strokeWidth="1dp"
+                    app:strokeColor="#4DFFFFFF"
+                    app:cardBackgroundColor="#B31C1C1E">
+
+                    <ImageView
+                        android:id="@+id/videoCenterPlayPause"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/pause"
+                        app:tint="@color/white"
+                        android:contentDescription="@null" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/videoForward10Card"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="16dp"
+                    app:cardCornerRadius="21dp"
+                    app:cardElevation="4dp"
+                    app:strokeWidth="1dp"
+                    app:strokeColor="#33FFFFFF"
+                    app:cardBackgroundColor="#991C1C1E">
+
+                    <ImageView
+                        android:id="@+id/videoForward10"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_forward_10"
+                        app:tint="@color/white"
+                        android:contentDescription="@null" />
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <!-- Bottom Video Control Bar (Seek, Play/Pause, Mute, Speed, Orientation) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/videoBottomControlsCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginBottom="96dp"
+                app:cardCornerRadius="18dp"
+                app:cardElevation="6dp"
+                app:strokeWidth="1dp"
+                app:strokeColor="#33FFFFFF"
+                app:cardBackgroundColor="#CC1C1C1E"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="12dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp">
+
+                    <!-- Seek Row -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:id="@+id/videoCurrentTime"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minWidth="36dp"
+                            android:text="00:00"
+                            android:textColor="@color/white"
+                            android:textSize="11sp"
+                            android:fontFamily="monospace" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/videoSeekBar"
+                            android:layout_width="0dp"
+                            android:layout_height="30dp"
+                            android:layout_weight="1"
+                            android:layout_marginHorizontal="2dp"
+                            android:valueFrom="0"
+                            android:valueTo="100"
+                            app:labelBehavior="gone"
+                            app:thumbColor="@color/white"
+                            app:thumbRadius="6dp"
+                            app:trackColorActive="@color/white"
+                            app:trackColorInactive="#4DFFFFFF"
+                            app:trackHeight="3dp" />
+
+                        <TextView
+                            android:id="@+id/videoTotalTime"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minWidth="36dp"
+                            android:gravity="end"
+                            android:text="00:00"
+                            android:textColor="#CCFFFFFF"
+                            android:textSize="11sp"
+                            android:fontFamily="monospace" />
+                    </LinearLayout>
+
+                    <!-- Action Row -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <ImageButton
+                            android:id="@+id/videoPlayPauseBtn"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:src="@drawable/pause"
+                            app:tint="@color/white"
+                            android:padding="7dp"
+                            android:scaleType="fitCenter"
+                            android:contentDescription="@null" />
+
+                        <ImageButton
+                            android:id="@+id/videoMuteBtn"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="2dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:src="@drawable/ic_volume_up"
+                            app:tint="@color/white"
+                            android:padding="7dp"
+                            android:scaleType="fitCenter"
+                            android:contentDescription="@null" />
+
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/videoSpeedBtn"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="28dp"
+                            android:minWidth="46dp"
+                            android:minHeight="28dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="1x"
+                            android:textColor="@color/white"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="#26FFFFFF"
+                            app:cornerRadius="14dp" />
+
+                        <ImageButton
+                            android:id="@+id/videoOrientationBtn"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="6dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:src="@drawable/ic_fullscreen"
+                            app:tint="@color/white"
+                            android:padding="7dp"
+                            android:scaleType="fitCenter"
+                            android:contentDescription="@null" />
+                    </LinearLayout>
+
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
 
         <!-- Modern Audio Player Card -->
         <com.google.android.material.card.MaterialCardView

@@ -6,7 +6,6 @@
     android:layout_height="match_parent"
     android:background="@color/black">
 
-    <!-- Edge-to-edge ViewPager2 for full screen media viewing -->
     <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/viewPager"
         android:layout_width="0dp"
@@ -16,7 +15,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- Transparent Toolbar with top scrim gradient -->
     <FrameLayout
         android:id="@+id/topBarContainer"
         android:layout_width="match_parent"
@@ -38,7 +36,6 @@
             app:title="@string/preview_file" />
     </FrameLayout>
 
-    <!-- Floating Translucent Bottom Actions Card -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/bottomBarCard"
         android:layout_width="match_parent"

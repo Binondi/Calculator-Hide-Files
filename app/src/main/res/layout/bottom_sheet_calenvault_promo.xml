@@ -11,7 +11,6 @@
         android:orientation="vertical"
         android:padding="24dp">
 
-        <!-- Drag Handle -->
         <androidx.cardview.widget.CardView
             android:layout_width="40dp"
             android:layout_height="4dp"
@@ -21,7 +20,6 @@
             app:cardCornerRadius="2dp"
             app:cardElevation="0dp" />
 
-        <!-- Icon Badge -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="64dp"
             android:layout_height="64dp"
@@ -41,7 +39,6 @@
                 app:tint="?attr/colorOnPrimaryContainer" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- New App Chip -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -63,7 +60,6 @@
                 android:textStyle="bold" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Title -->
         <TextView
             android:id="@+id/tvCalenVaultTitle"
             android:layout_width="match_parent"
@@ -74,7 +70,6 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <!-- Subtitle -->
         <TextView
             android:id="@+id/tvCalenVaultSubtitle"
             android:layout_width="match_parent"
@@ -87,7 +82,6 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
-        <!-- Feature Points Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -103,7 +97,6 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <!-- Point 1 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -133,7 +126,6 @@
                     android:layout_marginVertical="10dp"
                     app:dividerColor="?attr/colorOutlineVariant" />
 
-                <!-- Point 2 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -163,7 +155,6 @@
                     android:layout_marginVertical="10dp"
                     app:dividerColor="?attr/colorOutlineVariant" />
 
-                <!-- Point 3 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -190,7 +181,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Primary Action Button: View on GitHub -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnViewCalenVault"
             style="@style/Widget.Material3.Button"
@@ -203,7 +193,6 @@
             app:icon="@drawable/ic_arrow_forward"
             app:iconGravity="textEnd" />
 
-        <!-- Checkbox: Do not show again -->
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/cbNeverShowAgain"
             android:layout_width="wrap_content"
@@ -215,7 +204,6 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
-        <!-- Maybe Later Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnMaybeLater"
             style="@style/Widget.Material3.Button.TextButton"

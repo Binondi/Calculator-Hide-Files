@@ -14,7 +14,6 @@
         android:paddingTop="16dp"
         android:paddingBottom="24dp">
 
-        <!-- Hero Icon Badge -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardIcon"
             android:layout_width="72dp"
@@ -35,7 +34,6 @@
                 app:tint="?attr/colorOnPrimaryContainer" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Tag / Category Pill -->
         <TextView
             android:id="@+id/tvTag"
             android:layout_width="wrap_content"
@@ -51,7 +49,6 @@
             android:textSize="11sp"
             android:textStyle="bold" />
 
-        <!-- Title -->
         <TextView
             android:id="@+id/tvTitle"
             android:layout_width="match_parent"
@@ -62,7 +59,6 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <!-- Description -->
         <TextView
             android:id="@+id/tvDescription"
             android:layout_width="match_parent"
@@ -75,7 +71,6 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
-        <!-- Feature Highlights Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -90,7 +85,6 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <!-- Highlight 1 -->
                 <LinearLayout
                     android:id="@+id/layoutHighlight1"
                     android:layout_width="match_parent"
@@ -116,14 +110,12 @@
                         android:textSize="13sp" />
                 </LinearLayout>
 
-                <!-- Divider -->
                 <com.google.android.material.divider.MaterialDivider
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginVertical="10dp"
                     app:dividerColor="?attr/colorOutlineVariant" />
 
-                <!-- Highlight 2 -->
                 <LinearLayout
                     android:id="@+id/layoutHighlight2"
                     android:layout_width="match_parent"
@@ -149,14 +141,12 @@
                         android:textSize="13sp" />
                 </LinearLayout>
 
-                <!-- Divider -->
                 <com.google.android.material.divider.MaterialDivider
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginVertical="10dp"
                     app:dividerColor="?attr/colorOutlineVariant" />
 
-                <!-- Highlight 3 -->
                 <LinearLayout
                     android:id="@+id/layoutHighlight3"
                     android:layout_width="match_parent"

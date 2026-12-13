@@ -34,14 +34,6 @@ class CalculatorSettingsActivity : BaseCalculatorActivity() {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
-        val versionName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager
-                .getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
-                .versionName
-        } else {
-            packageManager.getPackageInfo(packageName, 0).versionName
-        }
-        binding.version.text = getString(R.string.version, versionName)
         DEV_GITHUB_URL = getString(R.string.github_profile)
         GITHUB_URL = getString(R.string.calculator_hide_files, DEV_GITHUB_URL)
         setupUI()

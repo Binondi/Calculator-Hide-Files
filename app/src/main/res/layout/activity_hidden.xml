@@ -34,7 +34,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/toolBar" />
 
-    <!-- Modern Empty State -->
     <LinearLayout
         android:id="@+id/noItems"
         android:layout_width="match_parent"
@@ -85,7 +84,6 @@
 
     </LinearLayout>
 
-    <!-- Notes FAB -->
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/addNotes"
         android:layout_width="wrap_content"
@@ -103,7 +101,6 @@
         app:layout_constraintBottom_toTopOf="@+id/addFolder"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- Create Folder FAB -->
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/addFolder"
         android:layout_width="wrap_content"
@@ -121,7 +118,6 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- Delete Selected FAB -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/deleteSelected"
         android:layout_width="wrap_content"

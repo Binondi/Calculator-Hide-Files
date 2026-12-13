@@ -472,43 +472,7 @@ class FileAdapter(
                     }
                 }
                 FileManager.FileType.IMAGE, FileManager.FileType.VIDEO -> {
-                    lifecycleOwner.lifecycleScope.launch {
-                        try {
-                            val hiddenFile =
-                                hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
-                            if (hiddenFile?.isEncrypted == true || file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)) {
-                                // Use the cached preview if available
-                                val tempFile = withContext(Dispatchers.IO) {
-                                    if (hiddenFile != null) {
-                                        SecurityUtils.getDecryptedPreviewFile(context, hiddenFile)
-                                    } else {
-                                        val tmp = File(context.cacheDir, "preview_${file.name}")
-                                        if (SecurityUtils.decryptFile(context, file, tmp)) tmp else null
-                                    }
-                                }
-
-                                if (tempFile != null && tempFile.exists() && tempFile.length() > 0) {
-                                    val fileTypeString = if (fileType == FileManager.FileType.IMAGE) context.getString(R.string.image) else context.getString(R.string.video)
-                                    val intent = Intent(context, PreviewActivity::class.java).apply {
-                                        putExtra("type", fileTypeString)
-                                        putExtra("folder", currentFolder.toString())
-                                        putExtra("position", bindingAdapterPosition)
-                                        putExtra("isEncrypted", true)
-                                        putExtra("tempFile", tempFile.absolutePath)
-                                    }
-                                    context.startActivity(intent)
-                                } else {
-                                    Toast.makeText(context,
-                                        context.getString(R.string.failed_to_decrypt_file_for_preview), Toast.LENGTH_SHORT).show()
-                                }
-                            } else {
-                                openInPreview(fileType)
-                            }
-                        } catch (_: Exception) {
-                            Toast.makeText(context,
-                                context.getString(R.string.error_preparing_file_for_preview), Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    openInPreview(fileType)
                 }
 
                 FileManager.FileType.DOCUMENT -> openDocumentFile(file)
@@ -626,6 +590,7 @@ class FileAdapter(
                     putExtra("folder", currentFolder.toString())
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
+                (context.applicationContext as? devs.org.calculator.CalculatorApp)?.isWaitingForResult = true
                 context.startActivity(Intent.createChooser(intent, "Open with"))
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -879,59 +844,64 @@ class FileAdapter(
         if (selectedFiles.isEmpty()) return
 
         val activity = (context as? Activity) ?: (lifecycleOwner as? Activity)
-        val legacyFilesWithoutMeta = selectedFiles.filter {
-            it.name.endsWith(FileManager.ENCRYPTED_EXTENSION) &&
-            !SecurityUtils.isNewFormat(it) &&
-            runBlocking(Dispatchers.IO) { hiddenFileRepository.getHiddenFileByPath(it.absolutePath) == null }
-        }
-
-        if (legacyFilesWithoutMeta.isNotEmpty() && activity is devs.org.calculator.activities.ViewFolderActivity) {
-            activity.showDecryptionTypeDialog(selectedFiles)
-            return
-        }
-
-        val legacyFiles = selectedFiles.filter { it.name.endsWith(FileManager.ENCRYPTED_EXTENSION) && !SecurityUtils.isNewFormat(it) }
-
-        if (legacyFiles.isNotEmpty() && activity != null) {
-            SecurityUtils.showMigrationBottomSheet(activity, legacyFiles) {
-                notifyDataSetChanged()
-                exitSelectionMode()
-            }
-            return
-        }
-
-        val hasLockedEnc3Files = selectedFiles.any {
-            SecurityUtils.isNewFormat(it) && SecurityUtils.readMetadataFromEncryptedFile(context, it) == null
-        }
-        if (hasLockedEnc3Files && !SecurityUtils.hasCustomKey(context)) {
-            val activity = (context as? Activity) ?: (lifecycleOwner as? Activity)
-            if (activity != null) {
-                SecurityUtils.showSetKeyBottomSheet(
-                    activity = activity,
-                    title = context.getString(R.string.encryption_key_required_title),
-                    subtitle = context.getString(R.string.encryption_key_required_message),
-                    onKeySet = {
-                        decryptSelectedFiles()
-                    }
-                )
-                return
-            }
-        }
-
-        DialogUtil(context).showMaterialDialog(
-            title = context.getString(R.string.decrypt_files),
-            message = context.getString(R.string.decryption_disclaimer),
-            positiveButtonText = context.getString(R.string.decrypt),
-            negativeButtonText = context.getString(R.string.cancel),
-            callback = object : DialogUtil.DialogCallback {
-                override fun onPositiveButtonClicked() {
-                    FileManager(context, lifecycleOwner).performDecryption(selectedFiles) {
-                        updateItemsAfterDecryption(it)
-                    }
+        lifecycleOwner.lifecycleScope.launch {
+            val legacyFilesWithoutMeta = withContext(Dispatchers.IO) {
+                selectedFiles.filter {
+                    it.name.endsWith(FileManager.ENCRYPTED_EXTENSION) &&
+                        !SecurityUtils.isNewFormat(it) &&
+                        hiddenFileRepository.getHiddenFileByPath(it.absolutePath) == null
                 }
-                override fun onNegativeButtonClicked() {}
             }
-        )
+
+            if (legacyFilesWithoutMeta.isNotEmpty() && activity is devs.org.calculator.activities.ViewFolderActivity) {
+                activity.showDecryptionTypeDialog(selectedFiles)
+                return@launch
+            }
+
+            val legacyFiles = selectedFiles.filter { it.name.endsWith(FileManager.ENCRYPTED_EXTENSION) && !SecurityUtils.isNewFormat(it) }
+
+            if (legacyFiles.isNotEmpty() && activity != null) {
+                SecurityUtils.showMigrationBottomSheet(activity, legacyFiles) {
+                    notifyDataSetChanged()
+                    exitSelectionMode()
+                }
+                return@launch
+            }
+
+            val hasLockedEnc3Files = withContext(Dispatchers.IO) {
+                selectedFiles.any {
+                    SecurityUtils.isNewFormat(it) && SecurityUtils.readMetadataFromEncryptedFile(context, it) == null
+                }
+            }
+            if (hasLockedEnc3Files && !SecurityUtils.hasCustomKey(context)) {
+                if (activity != null) {
+                    SecurityUtils.showSetKeyBottomSheet(
+                        activity = activity,
+                        title = context.getString(R.string.encryption_key_required_title),
+                        subtitle = context.getString(R.string.encryption_key_required_message),
+                        onKeySet = {
+                            decryptSelectedFiles()
+                        }
+                    )
+                    return@launch
+                }
+            }
+
+            DialogUtil(context).showMaterialDialog(
+                title = context.getString(R.string.decrypt_files),
+                message = context.getString(R.string.decryption_disclaimer),
+                positiveButtonText = context.getString(R.string.decrypt),
+                negativeButtonText = context.getString(R.string.cancel),
+                callback = object : DialogUtil.DialogCallback {
+                    override fun onPositiveButtonClicked() {
+                        FileManager(context, lifecycleOwner).performDecryption(selectedFiles) {
+                            updateItemsAfterDecryption(it)
+                        }
+                    }
+                    override fun onNegativeButtonClicked() {}
+                }
+            )
+        }
     }
 
     fun updateItemsAfterEncryption(encryptedFiles: Map<File, File>) {

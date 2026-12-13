@@ -138,7 +138,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/displayContainer" />
 
-    <!-- Standard Keypad -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/buttonContainer"
         android:layout_width="0dp"
@@ -400,7 +399,6 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- Scientific Keypad -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/scientificKeypad"
         android:layout_width="0dp"
@@ -414,7 +412,6 @@
         app:layout_constraintStart_toStartOf="@id/paddingLeftGuideline"
         app:layout_constraintTop_toBottomOf="@+id/tabLayout">
 
-        <!-- Row 1: 2nd, DEG/RAD, sin, cos, tan -->
         <TextView
             android:id="@+id/btnSci2nd"
             style="@style/Button.Scientific.Function"
@@ -472,7 +469,6 @@
             app:layout_constraintStart_toEndOf="@+id/btnSciCos"
             app:layout_constraintTop_toTopOf="parent" />
 
-        <!-- Row 2: xʸ, log, ln, (, ) -->
         <TextView
             android:id="@+id/btnSciPower"
             style="@style/Button.Scientific.Function"
@@ -528,7 +524,6 @@
             app:layout_constraintStart_toEndOf="@+id/btnSciOpenParen"
             app:layout_constraintTop_toBottomOf="@+id/btnSciTan" />
 
-        <!-- Row 3: √, AC, Backspace, %, ÷ -->
         <TextView
             android:id="@+id/btnSciSqrt"
             style="@style/Button.Scientific.Function"
@@ -586,7 +581,6 @@
             app:layout_constraintStart_toEndOf="@+id/btnSciPercent"
             app:layout_constraintTop_toBottomOf="@+id/btnSciCloseParen" />
 
-        <!-- Row 4: x!, 7, 8, 9, × -->
         <TextView
             android:id="@+id/btnSciFactorial"
             style="@style/Button.Scientific.Function"
@@ -642,7 +636,6 @@
             app:layout_constraintStart_toEndOf="@+id/btnSci9"
             app:layout_constraintTop_toBottomOf="@+id/btnSciDivide" />
 
-        <!-- Row 5: 1/x, 4, 5, 6, — -->
         <TextView
             android:id="@+id/btnSciReciprocal"
             style="@style/Button.Scientific.Function"
@@ -698,7 +691,6 @@
             app:layout_constraintStart_toEndOf="@+id/btnSci6"
             app:layout_constraintTop_toBottomOf="@+id/btnSciMultiply" />
 
-        <!-- Row 6: π, 1, 2, 3, + -->
         <TextView
             android:id="@+id/btnSciPi"
             style="@style/Button.Scientific.Function"
@@ -754,7 +746,6 @@
             app:layout_constraintStart_toEndOf="@+id/btnSci3"
             app:layout_constraintTop_toBottomOf="@+id/btnSciMinus" />
 
-        <!-- Row 7: e, 00, 0, ., = -->
         <TextView
             android:id="@+id/btnSciE"
             style="@style/Button.Scientific.Function"

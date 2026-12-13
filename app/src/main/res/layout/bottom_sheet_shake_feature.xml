@@ -11,7 +11,6 @@
         android:orientation="vertical"
         android:padding="24dp">
 
-        <!-- Drag Handle -->
         <androidx.cardview.widget.CardView
             android:layout_width="40dp"
             android:layout_height="4dp"
@@ -21,7 +20,6 @@
             app:cardCornerRadius="2dp"
             app:cardElevation="0dp" />
 
-        <!-- Icon Badge -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="64dp"
             android:layout_height="64dp"
@@ -41,7 +39,6 @@
                 app:tint="?attr/colorPrimary" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- New Feature Chip -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -63,7 +60,6 @@
                 android:textStyle="bold" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Title -->
         <TextView
             android:id="@+id/tvShakeTitle"
             android:layout_width="match_parent"
@@ -74,7 +70,6 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <!-- Subtitle -->
         <TextView
             android:id="@+id/tvShakeSubtitle"
             android:layout_width="match_parent"
@@ -87,7 +82,6 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
-        <!-- Feature Points Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -103,7 +97,6 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <!-- Point 1 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -127,7 +120,6 @@
                         android:textSize="14sp" />
                 </LinearLayout>
 
-                <!-- Point 2 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -152,7 +144,6 @@
                         android:textSize="14sp" />
                 </LinearLayout>
 
-                <!-- Point 3 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -179,7 +170,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Enable Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnEnableShake"
             style="@style/Widget.Material3.Button"
@@ -190,7 +180,6 @@
             android:textSize="15sp"
             app:cornerRadius="16dp" />
 
-        <!-- Maybe Later Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnMaybeLater"
             style="@style/Widget.Material3.Button.TonalButton"
@@ -200,7 +189,6 @@
             android:textSize="15sp"
             app:cornerRadius="16dp" />
 
-        <!-- Settings hint -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

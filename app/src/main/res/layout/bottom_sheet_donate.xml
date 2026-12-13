@@ -11,7 +11,6 @@
         android:orientation="vertical"
         android:padding="24dp">
 
-        <!-- Drag Handle -->
         <androidx.cardview.widget.CardView
             android:layout_width="40dp"
             android:layout_height="4dp"
@@ -21,7 +20,6 @@
             app:cardCornerRadius="2dp"
             app:cardElevation="0dp" />
 
-        <!-- Icon Badge -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="64dp"
             android:layout_height="64dp"
@@ -41,7 +39,6 @@
                 app:tint="?attr/colorPrimary" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Title -->
         <TextView
             android:id="@+id/tvDonateTitle"
             android:layout_width="match_parent"
@@ -52,7 +49,6 @@
             android:textSize="20sp"
             android:textStyle="bold" />
 
-        <!-- Subtitle -->
         <TextView
             android:id="@+id/tvDonateSubtitle"
             android:layout_width="match_parent"
@@ -65,7 +61,6 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
-        <!-- 1. GitHub Sponsors -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardGitHubSponsors"
             android:layout_width="match_parent"
@@ -127,7 +122,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 2. Buy Me a Coffee -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardBuyMeACoffee"
             android:layout_width="match_parent"
@@ -189,7 +183,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 3. PayPal -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardPayPal"
             android:layout_width="match_parent"
@@ -251,7 +244,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 4. Ko-fi -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardKofi"
             android:layout_width="match_parent"
@@ -313,7 +305,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 5. UPI Payment -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardUpi"
             android:layout_width="match_parent"
@@ -375,7 +366,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Checkbox: Never show again -->
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/cbNeverShowAgain"
             android:layout_width="wrap_content"
@@ -386,7 +376,6 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
-        <!-- Maybe Later / Close Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnMaybeLater"
             style="@style/Widget.Material3.Button.TonalButton"

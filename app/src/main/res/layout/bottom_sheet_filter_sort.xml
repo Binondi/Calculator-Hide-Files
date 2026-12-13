@@ -8,7 +8,6 @@
     android:paddingTop="14dp"
     android:paddingBottom="24dp">
 
-    <!-- Drag Handle -->
     <androidx.cardview.widget.CardView
         android:layout_width="40dp"
         android:layout_height="4dp"
@@ -18,7 +17,6 @@
         app:cardCornerRadius="2dp"
         app:cardElevation="0dp" />
 
-    <!-- Layout Section -->
     <LinearLayout
         android:id="@+id/layoutSection"
         android:layout_width="match_parent"
@@ -70,7 +68,6 @@
             android:layout_marginVertical="18dp" />
     </LinearLayout>
 
-    <!-- Sort Section -->
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -79,7 +76,6 @@
         android:textSize="15sp"
         android:textStyle="bold" />
 
-    <!-- Circular Sort Field Buttons -->
     <LinearLayout
         android:id="@+id/sortFieldsRow"
         android:layout_width="match_parent"
@@ -88,7 +84,6 @@
         android:gravity="center"
         android:orientation="horizontal">
 
-        <!-- Name / Title -->
         <LinearLayout
             android:id="@+id/sortFieldName"
             android:layout_width="0dp"
@@ -129,7 +124,6 @@
                 android:textSize="12.5sp" />
         </LinearLayout>
 
-        <!-- Date -->
         <LinearLayout
             android:id="@+id/sortFieldDate"
             android:layout_width="0dp"
@@ -170,7 +164,6 @@
                 android:textSize="12.5sp" />
         </LinearLayout>
 
-        <!-- Items / Size (optional third slot) -->
         <LinearLayout
             android:id="@+id/sortFieldMetric"
             android:layout_width="0dp"
@@ -213,7 +206,6 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Ascending / Descending Segmented Pill -->
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/toggleOrderGroup"
         android:layout_width="match_parent"
@@ -247,7 +239,6 @@
             app:iconGravity="textStart" />
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
-    <!-- Embedded View Customization Section (for ViewFolderActivity) -->
     <LinearLayout
         android:id="@+id/viewCustomizationSection"
         android:layout_width="match_parent"

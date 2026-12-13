@@ -14,7 +14,6 @@
         android:paddingTop="16dp"
         android:paddingBottom="24dp">
 
-        <!-- Drag Handle -->
         <androidx.cardview.widget.CardView
             android:layout_width="40dp"
             android:layout_height="4dp"
@@ -24,7 +23,6 @@
             app:cardCornerRadius="2dp"
             app:cardElevation="0dp" />
 
-        <!-- Header -->
         <TextView
             android:id="@+id/tvFileOptionsTitle"
             android:layout_width="match_parent"
@@ -43,7 +41,6 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="13sp" />
 
-        <!-- Group 1: Selection & File Organization -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -59,7 +56,6 @@
                 android:orientation="vertical"
                 android:showDividers="middle">
 
-                <!-- Option: Select All / Deselect All -->
                 <LinearLayout
                     android:id="@+id/rowSelectAll"
                     android:layout_width="match_parent"
@@ -88,7 +84,6 @@
                         android:textSize="16sp" />
                 </LinearLayout>
 
-                <!-- Option: Un-hide -->
                 <LinearLayout
                     android:id="@+id/rowUnhide"
                     android:layout_width="match_parent"
@@ -115,7 +110,6 @@
                         android:textSize="16sp" />
                 </LinearLayout>
 
-                <!-- Option: Copy to another folder -->
                 <LinearLayout
                     android:id="@+id/rowCopy"
                     android:layout_width="match_parent"
@@ -142,7 +136,6 @@
                         android:textSize="16sp" />
                 </LinearLayout>
 
-                <!-- Option: Move to another folder -->
                 <LinearLayout
                     android:id="@+id/rowMove"
                     android:layout_width="match_parent"
@@ -171,7 +164,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Group 2: Security & Delete -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -188,7 +180,6 @@
                 android:orientation="vertical"
                 android:showDividers="middle">
 
-                <!-- Option: Encrypt File -->
                 <LinearLayout
                     android:id="@+id/rowEncrypt"
                     android:layout_width="match_parent"
@@ -216,7 +207,6 @@
                         android:textSize="16sp" />
                 </LinearLayout>
 
-                <!-- Option: Decrypt File -->
                 <LinearLayout
                     android:id="@+id/rowDecrypt"
                     android:layout_width="match_parent"
@@ -244,7 +234,6 @@
                         android:textSize="16sp" />
                 </LinearLayout>
 
-                <!-- Option: Delete -->
                 <LinearLayout
                     android:id="@+id/rowDelete"
                     android:layout_width="match_parent"

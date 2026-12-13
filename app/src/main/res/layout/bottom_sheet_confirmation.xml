@@ -6,7 +6,6 @@
     android:orientation="vertical"
     android:padding="24dp">
 
-    <!-- Drag Handle -->
     <androidx.cardview.widget.CardView
         android:layout_width="40dp"
         android:layout_height="4dp"
@@ -16,7 +15,6 @@
         app:cardCornerRadius="2dp"
         app:cardElevation="0dp" />
 
-    <!-- Icon Badge -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/dialogIconCard"
         android:layout_width="64dp"
@@ -38,7 +36,6 @@
             app:tint="?attr/colorOnPrimaryContainer" />
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Title -->
     <TextView
         android:id="@+id/tvDialogTitle"
         android:layout_width="match_parent"
@@ -48,7 +45,6 @@
         android:textSize="20sp"
         android:textStyle="bold" />
 
-    <!-- Message -->
     <TextView
         android:id="@+id/tvDialogMessage"
         android:layout_width="match_parent"
@@ -60,7 +56,6 @@
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="14sp" />
 
-    <!-- Custom View Container (Optional) -->
     <FrameLayout
         android:id="@+id/customViewContainer"
         android:layout_width="match_parent"
@@ -68,7 +63,6 @@
         android:layout_marginBottom="20dp"
         android:visibility="gone" />
 
-    <!-- Action Buttons -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnPositive"
         style="@style/Widget.Material3.Button"

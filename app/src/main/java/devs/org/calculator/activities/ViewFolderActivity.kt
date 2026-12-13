@@ -260,27 +260,27 @@ class ViewFolderActivity : BaseActivity() {
                 fileManager.processMultipleFiles(uriList, targetFolder,
                     object : FileProcessCallback {
                         override fun onFilesProcessedSuccessfully(copiedFiles: List<File>) {
-                            mainHandler.post {
-                                copiedFiles.forEach { file ->
-                                    val fileType = fileManager.getFileType(file)
-                                    var finalFile = file
-                                    val extension = ".${file.extension}"
-                                    val isEncrypted = prefs.getBoolean("encryption", false) && SecurityUtils.hasCustomKey(this@ViewFolderActivity)
+                            lifecycleScope.launch {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    copiedFiles.forEach { file ->
+                                        val fileType = fileManager.getFileType(file)
+                                        var finalFile = file
+                                        val extension = ".${file.extension}"
+                                        val isEncrypted = prefs.getBoolean("encryption", false) && SecurityUtils.hasCustomKey(this@ViewFolderActivity)
 
-                                    if (isEncrypted) {
-                                        val encryptedFile = SecurityUtils.changeFileExtension(file, ENCRYPTED_EXTENSION)
-                                        val meta = SecurityUtils.EncryptedFileMetadata(
-                                            originalFileName = file.name,
-                                            originalExtension = extension,
-                                            fileType = fileType
-                                        )
-                                        if (SecurityUtils.encryptFile(this@ViewFolderActivity, file, encryptedFile, meta)) {
-                                            finalFile = encryptedFile
-                                            file.delete()
+                                        if (isEncrypted) {
+                                            val encryptedFile = SecurityUtils.changeFileExtension(file, ENCRYPTED_EXTENSION)
+                                            val meta = SecurityUtils.EncryptedFileMetadata(
+                                                originalFileName = file.name,
+                                                originalExtension = extension,
+                                                fileType = fileType
+                                            )
+                                            if (SecurityUtils.encryptFile(this@ViewFolderActivity, file, encryptedFile, meta)) {
+                                                finalFile = encryptedFile
+                                                file.delete()
+                                            }
                                         }
-                                    }
 
-                                    lifecycleScope.launch {
                                         fileManager.hiddenFileRepository.insertHiddenFile(
                                             HiddenFileEntity(
                                                 filePath = finalFile.absolutePath,
@@ -1303,32 +1303,33 @@ class ViewFolderActivity : BaseActivity() {
 
     private fun copyFilesToFolder(selectedFiles: List<File>, destinationFolder: File) {
         lifecycleScope.launch {
-            var allCopied = true
-            val copiedFiles = mutableListOf<File>()
-            selectedFiles.forEach { file ->
-                try {
-                    val newFile = File(destinationFolder, file.name)
-                    file.copyTo(newFile, overwrite = true)
-                    VaultMetadataStore.copyKey(file, newFile)
+            val allCopied = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                var ok = true
+                selectedFiles.forEach { file ->
+                    try {
+                        val newFile = File(destinationFolder, file.name)
+                        file.copyTo(newFile, overwrite = true)
+                        VaultMetadataStore.copyKey(file, newFile)
 
-                    val hiddenFile = fileAdapter?.hiddenFileRepository?.getHiddenFileByPath(file.absolutePath)
-                    hiddenFile?.let {
-                        fileAdapter?.hiddenFileRepository?.insertHiddenFile(
-                            HiddenFileEntity(
-                                filePath = newFile.absolutePath,
-                                fileName = it.fileName,
-                                fileType = it.fileType,
-                                originalExtension = it.originalExtension,
-                                isEncrypted = it.isEncrypted,
-                                encryptedFileName = it.encryptedFileName
+                        val hiddenFile = fileAdapter?.hiddenFileRepository?.getHiddenFileByPath(file.absolutePath)
+                        hiddenFile?.let {
+                            fileAdapter?.hiddenFileRepository?.insertHiddenFile(
+                                HiddenFileEntity(
+                                    filePath = newFile.absolutePath,
+                                    fileName = it.fileName,
+                                    fileType = it.fileType,
+                                    originalExtension = it.originalExtension,
+                                    isEncrypted = it.isEncrypted,
+                                    encryptedFileName = it.encryptedFileName
+                                )
                             )
-                        )
+                        }
+                    } catch (e: Exception) {
+                        ok = false
+                        e.printStackTrace()
                     }
-                    copiedFiles.add(file)
-                } catch (e: Exception) {
-                    allCopied = false
-                    e.printStackTrace()
                 }
+                ok
             }
 
             mainHandler.post {
@@ -1342,33 +1343,33 @@ class ViewFolderActivity : BaseActivity() {
 
     private fun moveFilesToFolder(selectedFiles: List<File>, destinationFolder: File) {
         lifecycleScope.launch {
-            var allMoved = true
-            val movedFiles = mutableListOf<File>()
-            selectedFiles.forEach { file ->
-                try {
-                    val newFile = File(destinationFolder, file.name)
-                    file.copyTo(newFile, overwrite = true)
-                    VaultMetadataStore.copyKey(file, newFile)
+            val allMoved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                var ok = true
+                selectedFiles.forEach { file ->
+                    try {
+                        val newFile = File(destinationFolder, file.name)
+                        file.copyTo(newFile, overwrite = true)
+                        VaultMetadataStore.copyKey(file, newFile)
 
-                    val hiddenFile = fileAdapter?.hiddenFileRepository?.getHiddenFileByPath(file.absolutePath)
-                    hiddenFile?.let {
-                        fileAdapter?.hiddenFileRepository?.updateEncryptionStatus(
-                            filePath = file.absolutePath,
-                            newFilePath = newFile.absolutePath,
-                            encryptedFileName = it.encryptedFileName,
-                            isEncrypted = it.isEncrypted
-                        )
-                    }
+                        val hiddenFile = fileAdapter?.hiddenFileRepository?.getHiddenFileByPath(file.absolutePath)
+                        hiddenFile?.let {
+                            fileAdapter?.hiddenFileRepository?.updateEncryptionStatus(
+                                filePath = file.absolutePath,
+                                newFilePath = newFile.absolutePath,
+                                encryptedFileName = it.encryptedFileName,
+                                isEncrypted = it.isEncrypted
+                            )
+                        }
 
-                    if (file.delete()) {
-                        movedFiles.add(file)
-                    } else {
-                        allMoved = false
+                        if (!file.delete()) {
+                            ok = false
+                        }
+                    } catch (e: Exception) {
+                        ok = false
+                        e.printStackTrace()
                     }
-                } catch (e: Exception) {
-                    allMoved = false
-                    e.printStackTrace()
                 }
+                ok
             }
 
             mainHandler.post {

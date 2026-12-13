@@ -6,7 +6,6 @@
     android:orientation="vertical"
     android:padding="24dp">
 
-    <!-- Drag Handle -->
     <androidx.cardview.widget.CardView
         android:layout_width="40dp"
         android:layout_height="4dp"
@@ -16,7 +15,6 @@
         app:cardCornerRadius="2dp"
         app:cardElevation="0dp" />
 
-    <!-- Icon Badge -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="64dp"
         android:layout_height="64dp"
@@ -36,7 +34,6 @@
             app:tint="?attr/colorOnPrimaryContainer" />
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Title -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -46,7 +43,6 @@
         android:textSize="20sp"
         android:textStyle="bold" />
 
-    <!-- Message -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -58,7 +54,6 @@
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="14sp" />
 
-    <!-- Action Buttons -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnMigrateNow"
         style="@style/Widget.Material3.Button"

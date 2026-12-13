@@ -9,7 +9,6 @@
     android:paddingTop="12dp"
     android:paddingBottom="8dp">
 
-    <!-- Security Question Display Card -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -47,7 +46,6 @@
 
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- User Answer Input -->
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/text_input_layout"
         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"

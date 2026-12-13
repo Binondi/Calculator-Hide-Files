@@ -6,7 +6,6 @@
     android:orientation="vertical"
     android:padding="24dp">
 
-    <!-- Drag Handle -->
     <androidx.cardview.widget.CardView
         android:layout_width="40dp"
         android:layout_height="4dp"
@@ -16,7 +15,6 @@
         app:cardCornerRadius="2dp"
         app:cardElevation="0dp" />
 
-    <!-- Icon Badge -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="64dp"
         android:layout_height="64dp"
@@ -36,7 +34,6 @@
             app:tint="?attr/colorOnPrimaryContainer" />
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Title -->
     <TextView
         android:id="@+id/tvActionTitle"
         android:layout_width="match_parent"
@@ -47,7 +44,6 @@
         android:textSize="20sp"
         android:textStyle="bold" />
 
-    <!-- Description -->
     <TextView
         android:id="@+id/tvActionDesc"
         android:layout_width="match_parent"
@@ -60,7 +56,6 @@
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="14sp" />
 
-    <!-- Option 1: Move (Delete original) -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardMove"
         android:layout_width="match_parent"
@@ -133,7 +128,6 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Option 2: Copy (Keep original) -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardCopy"
         android:layout_width="match_parent"
@@ -207,7 +201,6 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Remember My Choice Checkbox -->
     <com.google.android.material.checkbox.MaterialCheckBox
         android:id="@+id/cbRememberChoice"
         android:layout_width="match_parent"
@@ -226,7 +219,6 @@
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="12sp" />
 
-    <!-- Action Buttons -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnConfirmAction"
         style="@style/Widget.Material3.Button"

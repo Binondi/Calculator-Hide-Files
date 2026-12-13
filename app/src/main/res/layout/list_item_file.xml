@@ -90,7 +90,6 @@
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <!-- Video Play Icon Badge -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/videoPlay"
             android:layout_width="40dp"
@@ -111,7 +110,6 @@
                 android:contentDescription="@null" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Encryption Status Badge -->
         <ImageView
             android:id="@+id/encrypted"
             android:layout_width="24dp"
@@ -123,7 +121,6 @@
             android:visibility="gone"
             android:contentDescription="@null" />
 
-        <!-- Selected Check Badge -->
         <ImageView
             android:id="@+id/selected"
             android:layout_width="22dp"

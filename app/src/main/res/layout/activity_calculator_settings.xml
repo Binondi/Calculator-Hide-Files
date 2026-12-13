@@ -33,77 +33,6 @@
             android:paddingHorizontal="16dp"
             android:paddingBottom="32dp">
 
-            <!-- Section 1: App Details -->
-            <TextView
-                style="@style/sectionText"
-                android:layout_marginStart="8dp"
-                android:layout_marginTop="8dp"
-                android:text="@string/app_details" />
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="1dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:cardBackgroundColor="?attr/colorSurface">
-
-                <androidx.constraintlayout.widget.ConstraintLayout
-                    style="@style/optionLayout"
-                    android:padding="16dp">
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/appLogoBg"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        app:cardCornerRadius="22dp"
-                        app:cardElevation="0dp"
-                        app:strokeWidth="0dp"
-                        app:cardBackgroundColor="?attr/colorPrimaryContainer"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent">
-
-                        <androidx.appcompat.widget.AppCompatImageView
-                            android:id="@+id/appLogo"
-                            android:layout_width="28dp"
-                            android:layout_height="28dp"
-                            android:layout_gravity="center"
-                            android:scaleType="centerCrop"
-                            app:tint="?attr/colorOnPrimaryContainer"
-                            android:src="@drawable/ic_launcher_foreground" />
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <TextView
-                        android:id="@+id/appNameText"
-                        style="@style/optionTitleText"
-                        android:layout_marginStart="14dp"
-                        android:text="@string/app_name"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toEndOf="@+id/appLogoBg"
-                        app:layout_constraintTop_toTopOf="parent" />
-
-                    <TextView
-                        android:id="@+id/version"
-                        style="@style/optionDescriptionText"
-                        android:layout_marginStart="14dp"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/version"
-                        android:textSize="13sp"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toEndOf="@+id/appLogoBg"
-                        app:layout_constraintTop_toBottomOf="@id/appNameText" />
-
-                </androidx.constraintlayout.widget.ConstraintLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Section 2: Theme Settings -->
             <TextView
                 style="@style/sectionText"
                 android:layout_marginStart="8dp"
@@ -125,7 +54,6 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <!-- Option: Dynamic Colors -->
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/dynamicColorsLayout"
                         style="@style/optionLayout"
@@ -191,7 +119,6 @@
                         android:layout_marginStart="68dp"
                         android:background="?attr/colorOutlineVariant" />
 
-                    <!-- Option: Choose Theme Mode -->
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/chooseThemeLayout"
                         style="@style/optionLayout"
@@ -287,7 +214,6 @@
 
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Section 3: Formatting & Precision -->
             <TextView
                 android:id="@+id/formattingSelectionText"
                 style="@style/sectionText"
@@ -311,7 +237,6 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <!-- Preview box -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/previewFormatLayout"
                         android:layout_width="match_parent"
@@ -338,7 +263,6 @@
                             android:textStyle="bold" />
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Precision Slider -->
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/precisionLayout"
                         android:layout_width="match_parent"
@@ -409,7 +333,6 @@
 
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Section 4: Other / Feedback -->
             <TextView
                 style="@style/sectionText"
                 android:layout_marginStart="8dp"
@@ -431,7 +354,6 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <!-- Option: Vibrations -->
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/vibrationStatusLayout"
                         style="@style/optionLayout"
@@ -496,7 +418,6 @@
                         android:layout_marginStart="68dp"
                         android:background="?attr/colorOutlineVariant" />
 
-                    <!-- Option: Sound Effects -->
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/soundStatusLayout"
                         style="@style/optionLayout"
@@ -561,7 +482,6 @@
                         android:layout_marginStart="68dp"
                         android:background="?attr/colorOutlineVariant" />
 
-                    <!-- Option: About -->
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/aboutButton"
                         style="@style/optionLayout"

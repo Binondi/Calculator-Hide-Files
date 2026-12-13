@@ -21,7 +21,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- Encrypted Key Required Notice Banner -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardSetKeyBanner"
         android:layout_width="match_parent"
@@ -47,7 +46,6 @@
             android:paddingHorizontal="12dp"
             android:paddingVertical="8dp">
 
-            <!-- Red Circle Icon Badge -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="28dp"
                 android:layout_height="28dp"
@@ -105,7 +103,6 @@
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
-    <!-- Modern Empty State -->
     <LinearLayout
         android:id="@+id/noItems"
         android:layout_width="match_parent"
@@ -157,7 +154,6 @@
 
     </LinearLayout>
 
-    <!-- Speed Dial FABs -->
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/takePhoto"
         android:layout_width="wrap_content"
@@ -243,7 +239,6 @@
         app:layout_constraintBottom_toTopOf="@+id/fabExpend"
         app:layout_constraintEnd_toEndOf="@+id/fabExpend" />
 
-    <!-- Main Expand FAB -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fabExpend"
         android:layout_width="wrap_content"
