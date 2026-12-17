@@ -151,6 +151,36 @@ Unlike traditional vaults that rely solely on an internal SQLite/Room database t
 
 ---
 
+## Calculator Vault Pro (Optional Upgrade)
+
+Want extra privacy & organization tools? **Calculator Vault Pro** is **free to install and use** with all Free features included forever — you only pay if you choose to unlock Pro tools inside the app.
+
+### Free vs Pro Feature Comparison
+
+| Feature | Free | Pro |
+| :--- | :---: | :---: |
+| Working Calculator Disguise & Secret PIN Unlock | ✅ | ✅ |
+| AES-256-GCM Encryption (`CHFE` Container) | ✅ | ✅ |
+| Hide Photos, Videos, Audio & Documents | ✅ | ✅ |
+| Root Hidden Folders (Create, Move & Copy) | ✅ | ✅ |
+| Disaster-Proof Reinstall File Recovery | ✅ | ✅ |
+| Built-in Photo Viewer & Custom Video Player | ✅ | ✅ |
+| **Custom Vault Storage Location** (Any Folder / SD Card + Migration) | ❌ | ✅ |
+| **Nested Subfolders** (Folders Inside Folders) | ❌ | ✅ |
+| **4 Working App Disguises** (Notes, Weather, Calendar, Unit Converter) | ❌ | ✅ |
+| **App Icon & Name Switcher** | ❌ | ✅ |
+| **Decoy Vault PIN & Custom Stealth Unlock Triggers** | ❌ | ✅ |
+| **Encrypted Full Vault Backups & Restore** | ❌ | ✅ |
+| **Per-Folder PIN & Biometric Lock** | ❌ | ✅ |
+| **Offline AES-256-GCM Password Manager** | ❌ | ✅ |
+| **Intruder Selfie & 30-Day Secret Trash Recovery** | ❌ | ✅ |
+
+> **Safe In-Place Upgrade:** Installing the Pro APK over the Free app keeps all your existing hidden photos, videos, folders, and PINs 100% intact.
+
+### **[Download Calculator Pro APK (Free to Use)](https://github.com/Binondi/CalculatorVaultPro/releases/latest)** | **[View Pro Details](https://calculatorhideapp.vercel.app/pro)**
+
+---
+
 ## Download & Installation
 
 ### **[Click to Download Latest Version](https://github.com/Binondi/Calculator-Hide-Files/releases/latest)**
