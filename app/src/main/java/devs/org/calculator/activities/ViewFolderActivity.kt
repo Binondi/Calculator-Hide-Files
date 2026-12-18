@@ -1027,21 +1027,36 @@ class ViewFolderActivity : BaseActivity() {
     private fun openFabs() {
         if (!isFabOpen) {
             isFabOpen = true
-
-            binding.takePhoto.visibility = View.VISIBLE
-            binding.addImage.visibility = View.VISIBLE
-            binding.addVideo.visibility = View.VISIBLE
-            binding.addAudio.visibility = View.VISIBLE
-            binding.addDocument.visibility = View.VISIBLE
-
-            binding.takePhoto.startAnimation(fabOpen)
-            binding.addImage.startAnimation(fabOpen)
-            binding.addVideo.startAnimation(fabOpen)
-            binding.addAudio.startAnimation(fabOpen)
-            binding.addDocument.startAnimation(fabOpen)
+            val density = resources.displayMetrics.density
+            val fabs = listOf(
+                binding.addDocument,
+                binding.addAudio,
+                binding.addVideo,
+                binding.addImage,
+                binding.takePhoto
+            )
+            fabs.forEachIndexed { index, fab ->
+                fab.animate().cancel()
+                fab.alpha = 0f
+                fab.scaleX = 0.65f
+                fab.scaleY = 0.65f
+                fab.translationY = 18f * density
+                fab.visibility = View.VISIBLE
+                fab.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .translationY(0f)
+                    .setStartDelay(index * 28L)
+                    .setDuration(240L)
+                    .setInterpolator(TelegramAnimations.EASE_OUT_OVERSHOOT)
+                    .withEndAction { fab.animate().setStartDelay(0L) }
+                    .start()
+            }
             binding.fabExpend.animate()
                 .rotation(45f)
-                .setDuration(200)
+                .setDuration(240L)
+                .setInterpolator(TelegramAnimations.EASE_OUT_OVERSHOOT)
                 .start()
         }
     }
@@ -1049,26 +1064,41 @@ class ViewFolderActivity : BaseActivity() {
     private fun closeFabs() {
         if (isFabOpen) {
             isFabOpen = false
-
-            binding.takePhoto.startAnimation(fabClose)
-            binding.addImage.startAnimation(fabClose)
-            binding.addVideo.startAnimation(fabClose)
-            binding.addAudio.startAnimation(fabClose)
-            binding.addDocument.startAnimation(fabClose)
+            val density = resources.displayMetrics.density
+            val fabs = listOf(
+                binding.takePhoto,
+                binding.addImage,
+                binding.addVideo,
+                binding.addAudio,
+                binding.addDocument
+            )
+            fabs.forEachIndexed { index, fab ->
+                fab.animate().cancel()
+                fab.animate()
+                    .alpha(0f)
+                    .scaleX(0.65f)
+                    .scaleY(0.65f)
+                    .translationY(16f * density)
+                    .setStartDelay(index * 18L)
+                    .setDuration(170L)
+                    .setInterpolator(TelegramAnimations.EASE_OUT_QUINT)
+                    .withEndAction {
+                        fab.animate().setStartDelay(0L)
+                        if (!isFabOpen) {
+                            fab.visibility = View.GONE
+                            fab.alpha = 1f
+                            fab.scaleX = 1f
+                            fab.scaleY = 1f
+                            fab.translationY = 0f
+                        }
+                    }
+                    .start()
+            }
             binding.fabExpend.animate()
                 .rotation(0f)
-                .setDuration(200)
+                .setDuration(220L)
+                .setInterpolator(TelegramAnimations.EASE_OUT_QUINT)
                 .start()
-
-            mainHandler.postDelayed({
-                if (!isFabOpen) {
-                    binding.takePhoto.visibility = View.GONE
-                    binding.addImage.visibility = View.GONE
-                    binding.addVideo.visibility = View.GONE
-                    binding.addAudio.visibility = View.GONE
-                    binding.addDocument.visibility = View.GONE
-                }
-            }, 200)
         }
     }
 
