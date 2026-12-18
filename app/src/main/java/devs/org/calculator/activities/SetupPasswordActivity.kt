@@ -132,6 +132,9 @@ class SetupPasswordActivity : BaseCalculatorActivity() {
     private fun setupCreatePasswordListeners(binding: ActivitySetupPasswordBinding) {
         binding.pinOtpPassword.setBoxCount(6)
         binding.pinOtpConfirm.setBoxCount(6)
+        binding.pinOtpPassword.onPinComplete = {
+            binding.pinOtpConfirm.requestPinFocus()
+        }
         binding.sliderPinLength.addOnChangeListener { _, value, _ ->
             val len = value.toInt()
             binding.tvPinLengthLabel.text = "PIN Length: $len digits"

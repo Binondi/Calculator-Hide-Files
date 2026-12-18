@@ -240,7 +240,8 @@ class SettingsActivity : BaseActivity() {
             binding.layoutPasswordManager,
             binding.layoutSecretTrash,
             binding.layoutExportBackup,
-            binding.layoutImportBackup
+            binding.layoutImportBackup,
+            binding.layoutVaultLocation
         ).forEach { view ->
             view.setOnClickListener {
                 showProFeaturesShowcaseSheet()
@@ -394,7 +395,7 @@ class SettingsActivity : BaseActivity() {
         b.btnGetPro.setOnClickListener {
             sheet.dismiss()
             try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://calculatorhideapp.vercel.app/pro")))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://calculatorhidefiles.in/pro")))
             } catch (_: Exception) {
                 Toast.makeText(this, "Could not open browser", Toast.LENGTH_SHORT).show()
             }
@@ -461,7 +462,8 @@ class SettingsActivity : BaseActivity() {
             binding.proWrapDisguise,
             binding.proWrapTrash,
             binding.proWrapExport,
-            binding.proWrapImport
+            binding.proWrapImport,
+            binding.proWrapVaultLocation
         ).forEach { it.visibility = View.VISIBLE }
 
         // Hide Migrate Encryption if there are no legacy files to migrate

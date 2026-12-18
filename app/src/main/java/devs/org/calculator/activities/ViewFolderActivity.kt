@@ -895,6 +895,10 @@ class ViewFolderActivity : BaseActivity() {
         binding.addVideo.setOnClickListener { openFilePicker("video/*") }
         binding.addAudio.setOnClickListener { openFilePicker("audio/*") }
         binding.addDocument.setOnClickListener { openFilePicker("*/*") }
+        binding.addFolder.setOnClickListener {
+            closeFabs()
+            showProFeaturesShowcaseSheet()
+        }
     }
 
     private fun checkCameraPermissionAndOpen() {
@@ -1029,6 +1033,7 @@ class ViewFolderActivity : BaseActivity() {
             isFabOpen = true
             val density = resources.displayMetrics.density
             val fabs = listOf(
+                binding.addFolder,
                 binding.addDocument,
                 binding.addAudio,
                 binding.addVideo,
@@ -1070,7 +1075,8 @@ class ViewFolderActivity : BaseActivity() {
                 binding.addImage,
                 binding.addVideo,
                 binding.addAudio,
-                binding.addDocument
+                binding.addDocument,
+                binding.addFolder
             )
             fabs.forEachIndexed { index, fab ->
                 fab.animate().cancel()
@@ -1100,6 +1106,24 @@ class ViewFolderActivity : BaseActivity() {
                 .setInterpolator(TelegramAnimations.EASE_OUT_QUINT)
                 .start()
         }
+    }
+
+    private fun showProFeaturesShowcaseSheet() {
+        if (isFinishing || isDestroyed) return
+        val sheet = BottomSheetDialog(this)
+        sheet.expandFully()
+        val b = devs.org.calculator.databinding.BottomSheetProFeaturesBinding.inflate(layoutInflater)
+        sheet.setContentView(b.root)
+        TelegramAnimations.applyPressBounce(b.btnGetPro, 0.94f)
+        b.btnGetPro.setOnClickListener {
+            sheet.dismiss()
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://calculatorhidefiles.in/pro")))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not open browser", Toast.LENGTH_SHORT).show()
+            }
+        }
+        sheet.show()
     }
 
     private fun showFileViewIcons() {

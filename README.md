@@ -177,7 +177,7 @@ Want extra privacy & organization tools? **Calculator Vault Pro** is **free to i
 
 > **Safe In-Place Upgrade:** Installing the Pro APK over the Free app keeps all your existing hidden photos, videos, folders, and PINs 100% intact.
 
-### **[Download Calculator Pro APK (Free to Use)](https://github.com/Binondi/CalculatorVaultPro/releases/latest)** | **[View Pro Details](https://calculatorhideapp.vercel.app/pro)**
+### **[Download Calculator Pro APK (Free to Use)](https://github.com/Binondi/CalculatorVaultPro/releases/latest)** | **[View Pro Details](https://calculatorhidefiles.in/pro)**
 
 ---
 
