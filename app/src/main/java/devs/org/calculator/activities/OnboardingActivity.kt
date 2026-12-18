@@ -67,7 +67,8 @@ class OnboardingActivity : BaseCalculatorActivity() {
                 descRes = R.string.onboarding_page1_desc,
                 highlight1Res = R.string.onboarding_page1_h1,
                 highlight2Res = R.string.onboarding_page1_h2,
-                highlight3Res = R.string.onboarding_page1_h3
+                highlight3Res = R.string.onboarding_page1_h3,
+                lottieAsset = "calculator_icon.json"
             ),
             OnboardingPage(
                 iconRes = R.drawable.ic_key,
@@ -76,7 +77,8 @@ class OnboardingActivity : BaseCalculatorActivity() {
                 descRes = R.string.onboarding_page2_desc,
                 highlight1Res = R.string.onboarding_page2_h1,
                 highlight2Res = R.string.onboarding_page2_h2,
-                highlight3Res = R.string.onboarding_page2_h3
+                highlight3Res = R.string.onboarding_page2_h3,
+                lottieAsset = "unlock_with_passcode.json"
             ),
             OnboardingPage(
                 iconRes = R.drawable.ic_privacy_tip,
@@ -85,7 +87,8 @@ class OnboardingActivity : BaseCalculatorActivity() {
                 descRes = R.string.onboarding_page3_desc,
                 highlight1Res = R.string.onboarding_page3_h1,
                 highlight2Res = R.string.onboarding_page3_h2,
-                highlight3Res = R.string.onboarding_page3_h3
+                highlight3Res = R.string.onboarding_page3_h3,
+                lottieAsset = "military_grade_encryption.json"
             ),
             OnboardingPage(
                 iconRes = R.drawable.ic_folder,
@@ -94,7 +97,8 @@ class OnboardingActivity : BaseCalculatorActivity() {
                 descRes = R.string.onboarding_page4_desc,
                 highlight1Res = R.string.onboarding_page4_h1,
                 highlight2Res = R.string.onboarding_page4_h2,
-                highlight3Res = R.string.onboarding_page4_h3
+                highlight3Res = R.string.onboarding_page4_h3,
+                lottieAsset = "disaster_proof_containers.json"
             ),
             OnboardingPage(
                 iconRes = R.drawable.ic_heart,
@@ -103,7 +107,8 @@ class OnboardingActivity : BaseCalculatorActivity() {
                 descRes = R.string.onboarding_page5_desc,
                 highlight1Res = R.string.onboarding_page5_h1,
                 highlight2Res = R.string.onboarding_page5_h2,
-                highlight3Res = R.string.onboarding_page5_h3
+                highlight3Res = R.string.onboarding_page5_h3,
+                lottieAsset = "private_opensource_core.json"
             )
         )
     }

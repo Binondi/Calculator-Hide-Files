@@ -14,24 +14,27 @@
         android:paddingTop="16dp"
         android:paddingBottom="24dp">
 
+        <!-- Hero Lottie Animation Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardIcon"
-            android:layout_width="72dp"
-            android:layout_height="72dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            app:cardBackgroundColor="?attr/colorPrimaryContainer"
-            app:cardCornerRadius="36dp"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+            app:cardCornerRadius="10dp"
             app:cardElevation="0dp"
-            app:strokeWidth="0dp">
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
 
-            <ImageView
-                android:id="@+id/ivHeroIcon"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_launcher_foreground"
-                app:tint="?attr/colorOnPrimaryContainer" />
+            <com.airbnb.lottie.LottieAnimationView
+                android:id="@+id/lottieHero"
+                android:layout_width="180dp"
+                android:layout_height="180dp"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                app:lottie_autoPlay="true"
+                app:lottie_fileName="calculator_icon.json"
+                app:lottie_loop="true" />
         </com.google.android.material.card.MaterialCardView>
 
         <TextView

@@ -1,0 +1,5 @@
+- Removed foojay toolchain resolver for clean F-Droid offline builds
+- Updated onboarding visuals, animations, and theme refinements
+- Polished calculator settings, vault settings, and folder view layouts
+- Stability and UI improvements
+

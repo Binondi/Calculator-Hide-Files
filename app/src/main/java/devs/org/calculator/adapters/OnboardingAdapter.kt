@@ -14,7 +14,8 @@ data class OnboardingPage(
     @StringRes val descRes: Int,
     @StringRes val highlight1Res: Int,
     @StringRes val highlight2Res: Int,
-    @StringRes val highlight3Res: Int
+    @StringRes val highlight3Res: Int,
+    val lottieAsset: String = "calculator_icon.json"
 )
 
 class OnboardingAdapter(
@@ -25,7 +26,8 @@ class OnboardingAdapter(
         RecyclerView.ViewHolder(binding.root) {
 
         fun bind(page: OnboardingPage) {
-            binding.ivHeroIcon.setImageResource(page.iconRes)
+            binding.lottieHero.setAnimation(page.lottieAsset)
+            binding.lottieHero.playAnimation()
             binding.tvTag.setText(page.tagRes)
             binding.tvTitle.setText(page.titleRes)
             binding.tvDescription.setText(page.descRes)
