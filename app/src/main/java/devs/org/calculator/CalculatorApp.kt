@@ -24,7 +24,10 @@ class CalculatorApp : Application(), Application.ActivityLifecycleCallbacks {
 
         val dynamicColorsOptions = DynamicColorsOptions.Builder()
             .setPrecondition { _, _ ->
-                PrefsUtil(this).getBoolean("dynamic_theme", true)
+                val p = PrefsUtil(this)
+                p.getBoolean("dynamic_theme", true) &&
+                    devs.org.calculator.utils.ColorThemeHelper.getCurrentPalette(this) ==
+                    devs.org.calculator.utils.ColorThemeHelper.PALETTE_GREEN
             }
             .build()
             
@@ -41,6 +44,8 @@ class CalculatorApp : Application(), Application.ActivityLifecycleCallbacks {
 
         if (activityCount <= 0 && !isWaitingForResult && !activity.isChangingConfigurations) {
             isVaultSessionActive = false
+            val appCtx = applicationContext
+            Thread { devs.org.calculator.utils.SecurityUtils.clearPreviewCache(appCtx) }.start()
         }
     }
     override fun onActivityCreated(a: Activity, b: Bundle?) {}

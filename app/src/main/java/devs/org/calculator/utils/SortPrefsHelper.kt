@@ -19,6 +19,8 @@ object SortPrefsHelper {
     const val KEY_NOTES_SORT = "notes_sort_order"
     const val KEY_NOTES_IS_LIST = "notes_is_list"
     const val KEY_HIDE_FAB_ON_SCROLL = "hide_fab_on_scroll"
+    const val KEY_SHOW_VAULT_STORAGE = "show_vault_storage_card"
+    const val KEY_SHOW_VAULT_TRASH = "show_vault_trash_card"
 
     const val SORT_NAME_ASC = "name_asc"
     const val SORT_NAME_DESC = "name_desc"
@@ -80,6 +82,13 @@ object SortPrefsHelper {
         val onHideFabOnScrollChanged: ((Boolean) -> Unit)? = null
     )
 
+    data class VaultCardsCustomization(
+        val initialShowStorage: Boolean,
+        val initialShowTrash: Boolean,
+        val onShowStorageChanged: (Boolean) -> Unit,
+        val onShowTrashChanged: (Boolean) -> Unit
+    )
+
     fun showFilterDropdown(
         context: Context,
         anchor: View,
@@ -88,6 +97,7 @@ object SortPrefsHelper {
         sortOptions: List<Pair<String, String>>,
         showLayoutToggle: Boolean = true,
         viewCustomization: FileViewCustomization? = null,
+        vaultCardsCustomization: VaultCardsCustomization? = null,
         onViewModeChanged: (Boolean) -> Unit = {},
         onSortChanged: (String) -> Unit
     ) {
@@ -281,6 +291,20 @@ object SortPrefsHelper {
             }
         } else {
             b.viewCustomizationSection.visibility = View.GONE
+        }
+
+        if (vaultCardsCustomization != null) {
+            b.vaultCardsSection.visibility = View.VISIBLE
+            b.showVaultStorageSwitch.isChecked = vaultCardsCustomization.initialShowStorage
+            b.showVaultTrashSwitch.isChecked = vaultCardsCustomization.initialShowTrash
+            b.showVaultStorageSwitch.setOnCheckedChangeListener { _, isChecked ->
+                vaultCardsCustomization.onShowStorageChanged(isChecked)
+            }
+            b.showVaultTrashSwitch.setOnCheckedChangeListener { _, isChecked ->
+                vaultCardsCustomization.onShowTrashChanged(isChecked)
+            }
+        } else {
+            b.vaultCardsSection.visibility = View.GONE
         }
 
         sheet.show()

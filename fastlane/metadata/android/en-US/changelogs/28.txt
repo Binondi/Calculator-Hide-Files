@@ -1,0 +1,8 @@
+- Added vault storage usage card and breakdown by media type (with toggle in Filters)
+- Added in-folder Take Photo, Record Video, and encrypted Voice Memo with live waveform
+- Added Pixel-style color themes including B&W (light & dark monochrome)
+- Added Preview Rename (extension locked) and File Info sheet
+- Added in-memory encrypted image, audio, and video info streaming with auto cache wipe
+- Fixed RTL layout mirroring for calculator keypad and math expressions
+- Fixed high-res bitmap crashes, sort jump after capture, and security hardening
+

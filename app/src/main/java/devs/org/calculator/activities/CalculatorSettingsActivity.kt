@@ -51,6 +51,7 @@ class CalculatorSettingsActivity : BaseCalculatorActivity() {
     private fun loadSettings() {
 
         binding.dynamicColorsSwitch.isChecked = prefs.getBoolean("dynamic_theme", true)
+        binding.colorPaletteSummaryText.text = devs.org.calculator.utils.ColorThemeHelper.getPaletteLabel(this)
         binding.vibrationStatus.isChecked = prefs.getBoolean("vibration_haptic", true)
         binding.soundStatus.isChecked = prefs.getBoolean("sound_haptic", true)
         val precision = prefs.getInt("precision", 3)
@@ -85,7 +86,21 @@ class CalculatorSettingsActivity : BaseCalculatorActivity() {
             startActivity(Intent(this, AboutActivity::class.java))
         }
 
+        devs.org.calculator.utils.ColorThemeHelper.bindInlineSwatchStrip(
+            this,
+            binding.colorPaletteSwatchesContainer
+        ) {
+            binding.dynamicColorsSwitch.isChecked = false
+            recreate()
+        }
+
         binding.dynamicColorsSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                prefs.setString(
+                    devs.org.calculator.utils.ColorThemeHelper.KEY_PALETTE,
+                    devs.org.calculator.utils.ColorThemeHelper.PALETTE_GREEN
+                )
+            }
             if (prefs.getBoolean("dynamic_theme", true) != isChecked) {
                 prefs.setBoolean("dynamic_theme", isChecked)
                 recreate()

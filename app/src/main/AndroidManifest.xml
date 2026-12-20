@@ -20,11 +20,12 @@
         tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:name=".CalculatorApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -76,7 +77,11 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".activities.ProFeaturesActivity"
+            android:exported="false" />
+        <activity
             android:name=".activities.PreviewActivity"
+            android:exported="false"
             android:configChanges="orientation|screenSize" />
 
         <provider

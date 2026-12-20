@@ -301,6 +301,7 @@ class FileAdapter(
                         binding.loadingProgress.visibility = View.GONE
                         Glide.with(context)
                             .load(file)
+                            .override(512, 512)
                             .centerCrop()
                             .into(binding.fileIconImageView)
                     }
@@ -363,11 +364,16 @@ class FileAdapter(
                         } else null
                     } else {
                         if (SecurityUtils.isSingleStreamLargeV1(file)) return@withContext null
+                        // 1. In-memory decryption first (zero plaintext on disk; size-capped for low-RAM devices)
+                        SecurityUtils.decryptBytesToMemory(context, file)?.let { return@withContext it }
+                        // 2. Fallback only for oversized (>20MB) or legacy images
                         val decryptedFile = getDecryptedPreviewFile(context, metadata)
                         if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
                             getUriForPreviewFile(context, decryptedFile)
                         } else null
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e("FileAdapter", "Error decrypting preview: ${e.message}")
                     null
@@ -380,8 +386,9 @@ class FileAdapter(
                 try {
                     Glide.with(context)
                         .load(model)
+                        .override(512, 512)
                         .centerCrop()
-                        .diskCacheStrategy(if (model is ByteArray) DiskCacheStrategy.NONE else DiskCacheStrategy.ALL)
+                        .diskCacheStrategy(DiskCacheStrategy.NONE)
                         .error(R.drawable.encrypted)
                         .into(binding.fileIconImageView)
                 } catch (e: Exception) {

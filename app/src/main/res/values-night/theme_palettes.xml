@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ThemeOverlay.App.Slate" parent="">
+        <item name="colorPrimary">#B6C8CC</item>
+        <item name="colorOnPrimary">#203337</item>
+        <item name="colorPrimaryContainer">#374A4E</item>
+        <item name="colorOnPrimaryContainer">#D2E4E8</item>
+        <item name="colorSecondary">#BFCFD2</item>
+        <item name="colorOnSecondary">#29373A</item>
+        <item name="colorSecondaryContainer">#3F4E51</item>
+        <item name="colorOnSecondaryContainer">#DCE9EB</item>
+        <item name="colorTertiary">#C4D5D6</item>
+        <item name="colorOnTertiary">#2B3B3C</item>
+        <item name="colorTertiaryContainer">#425354</item>
+        <item name="colorOnTertiaryContainer">#E0EFEF</item>
+        <item name="android:colorBackground">#111415</item>
+        <item name="colorOnBackground">#E2E7E8</item>
+        <item name="colorSurface">#111415</item>
+        <item name="colorOnSurface">#E2E7E8</item>
+        <item name="colorSurfaceVariant">#3F4749</item>
+        <item name="colorOnSurfaceVariant">#C0C9CB</item>
+        <item name="colorOutline">#8A9396</item>
+        <item name="colorOutlineVariant">#343C3E</item>
+        <item name="colorSurfaceContainerLowest">#0C0F10</item>
+        <item name="colorSurfaceContainerLow">#191D1E</item>
+        <item name="colorSurfaceContainer">#1D2122</item>
+        <item name="colorSurfaceContainerHigh">#272C2D</item>
+        <item name="colorSurfaceContainerHighest">#323738</item>
+    </style>
+
+    <style name="ThemeOverlay.App.Blue" parent="">
+        <item name="colorPrimary">#93C5FD</item>
+        <item name="colorOnPrimary">#0F2A56</item>
+        <item name="colorPrimaryContainer">#1E3A8A</item>
+        <item name="colorOnPrimaryContainer">#DBEAFE</item>
+        <item name="colorSecondary">#A5C4F3</item>
+        <item name="colorOnSecondary">#16325B</item>
+        <item name="colorSecondaryContainer">#264673</item>
+        <item name="colorOnSecondaryContainer">#DCE9FF</item>
+        <item name="colorTertiary">#7DD3FC</item>
+        <item name="colorOnTertiary">#0C4A6E</item>
+        <item name="colorTertiaryContainer">#0369A1</item>
+        <item name="colorOnTertiaryContainer">#E0F2FE</item>
+        <item name="android:colorBackground">#0F131A</item>
+        <item name="colorOnBackground">#E1E6F0</item>
+        <item name="colorSurface">#0F131A</item>
+        <item name="colorOnSurface">#E1E6F0</item>
+        <item name="colorSurfaceVariant">#3C4556</item>
+        <item name="colorOnSurfaceVariant">#BCC6D9</item>
+        <item name="colorOutline">#8690A5</item>
+        <item name="colorOutlineVariant">#2F3747</item>
+        <item name="colorSurfaceContainerLowest">#0A0E14</item>
+        <item name="colorSurfaceContainerLow">#171C24</item>
+        <item name="colorSurfaceContainer">#1B2029</item>
+        <item name="colorSurfaceContainerHigh">#252B35</item>
+        <item name="colorSurfaceContainerHighest">#303641</item>
+    </style>
+
+    <style name="ThemeOverlay.App.Purple" parent="">
+        <item name="colorPrimary">#C4B5FD</item>
+        <item name="colorOnPrimary">#33146E</item>
+        <item name="colorPrimaryContainer">#4C1D95</item>
+        <item name="colorOnPrimaryContainer">#EDE9FE</item>
+        <item name="colorSecondary">#D8B4FE</item>
+        <item name="colorOnSecondary">#3B1663</item>
+        <item name="colorSecondaryContainer">#581C87</item>
+        <item name="colorOnSecondaryContainer">#F3E8FF</item>
+        <item name="colorTertiary">#E9D5FF</item>
+        <item name="colorOnTertiary">#44196B</item>
+        <item name="colorTertiaryContainer">#6B21A8</item>
+        <item name="colorOnTertiaryContainer">#FAF5FF</item>
+        <item name="android:colorBackground">#131019</item>
+        <item name="colorOnBackground">#E7E1EF</item>
+        <item name="colorSurface">#131019</item>
+        <item name="colorOnSurface">#E7E1EF</item>
+        <item name="colorSurfaceVariant">#453D52</item>
+        <item name="colorOnSurfaceVariant">#C8BFD6</item>
+        <item name="colorOutline">#9188A0</item>
+        <item name="colorOutlineVariant">#352E40</item>
+        <item name="colorSurfaceContainerLowest">#0E0B13</item>
+        <item name="colorSurfaceContainerLow">#1B1722</item>
+        <item name="colorSurfaceContainer">#1F1B27</item>
+        <item name="colorSurfaceContainerHigh">#2A2532</item>
+        <item name="colorSurfaceContainerHighest">#35303E</item>
+    </style>
+
+    <style name="ThemeOverlay.App.Amber" parent="">
+        <item name="colorPrimary">#FCD34D</item>
+        <item name="colorOnPrimary">#452A00</item>
+        <item name="colorPrimaryContainer">#78350F</item>
+        <item name="colorOnPrimaryContainer">#FEF3C7</item>
+        <item name="colorSecondary">#FDBA74</item>
+        <item name="colorOnSecondary">#4A2506</item>
+        <item name="colorSecondaryContainer">#7C2D12</item>
+        <item name="colorOnSecondaryContainer">#FFEDD5</item>
+        <item name="colorTertiary">#A3E635</item>
+        <item name="colorOnTertiary">#1F3800</item>
+        <item name="colorTertiaryContainer">#365314</item>
+        <item name="colorOnTertiaryContainer">#ECFCCB</item>
+        <item name="android:colorBackground">#16130E</item>
+        <item name="colorOnBackground">#EAE3D8</item>
+        <item name="colorSurface">#16130E</item>
+        <item name="colorOnSurface">#EAE3D8</item>
+        <item name="colorSurfaceVariant">#4B4235</item>
+        <item name="colorOnSurfaceVariant">#CFC4B2</item>
+        <item name="colorOutline">#988D7C</item>
+        <item name="colorOutlineVariant">#3B3328</item>
+        <item name="colorSurfaceContainerLowest">#100D09</item>
+        <item name="colorSurfaceContainerLow">#1E1A14</item>
+        <item name="colorSurfaceContainer">#221E18</item>
+        <item name="colorSurfaceContainerHigh">#2D2821</item>
+        <item name="colorSurfaceContainerHighest">#38332B</item>
+    </style>
+
+    <style name="ThemeOverlay.App.Rose" parent="">
+        <item name="colorPrimary">#FDA4AF</item>
+        <item name="colorOnPrimary">#540B1F</item>
+        <item name="colorPrimaryContainer">#881337</item>
+        <item name="colorOnPrimaryContainer">#FFE4E6</item>
+        <item name="colorSecondary">#F9A8D4</item>
+        <item name="colorOnSecondary">#501032</item>
+        <item name="colorSecondaryContainer">#831843</item>
+        <item name="colorOnSecondaryContainer">#FCE7F3</item>
+        <item name="colorTertiary">#F472B6</item>
+        <item name="colorOnTertiary">#540B2F</item>
+        <item name="colorTertiaryContainer">#9D174D</item>
+        <item name="colorOnTertiaryContainer">#FCE7F3</item>
+        <item name="android:colorBackground">#171012</item>
+        <item name="colorOnBackground">#ECE1E4</item>
+        <item name="colorSurface">#171012</item>
+        <item name="colorOnSurface">#ECE1E4</item>
+        <item name="colorSurfaceVariant">#4E3C40</item>
+        <item name="colorOnSurfaceVariant">#D2C0C4</item>
+        <item name="colorOutline">#9B898D</item>
+        <item name="colorOutlineVariant">#3D2E32</item>
+        <item name="colorSurfaceContainerLowest">#110B0D</item>
+        <item name="colorSurfaceContainerLow">#1F171A</item>
+        <item name="colorSurfaceContainer">#241C1F</item>
+        <item name="colorSurfaceContainerHigh">#2F2629</item>
+        <item name="colorSurfaceContainerHighest">#3A3134</item>
+    </style>
+
+    <style name="ThemeOverlay.App.Noir" parent="">
+        <item name="colorPrimary">#E5E7EB</item>
+        <item name="colorOnPrimary">#000000</item>
+        <item name="colorPrimaryContainer">#1F2937</item>
+        <item name="colorOnPrimaryContainer">#F9FAFB</item>
+        <item name="colorSecondary">#9CA3AF</item>
+        <item name="colorOnSecondary">#000000</item>
+        <item name="colorSecondaryContainer">#18181B</item>
+        <item name="colorOnSecondaryContainer">#E5E7EB</item>
+        <item name="colorTertiary">#D4D4D8</item>
+        <item name="colorOnTertiary">#000000</item>
+        <item name="colorTertiaryContainer">#27272A</item>
+        <item name="colorOnTertiaryContainer">#FAFAFA</item>
+        <item name="android:colorBackground">#000000</item>
+        <item name="colorOnBackground">#F9FAFB</item>
+        <item name="colorSurface">#000000</item>
+        <item name="colorOnSurface">#F9FAFB</item>
+        <item name="colorSurfaceVariant">#1C1C1F</item>
+        <item name="colorOnSurfaceVariant">#A1A1AA</item>
+        <item name="colorOutline">#3F3F46</item>
+        <item name="colorOutlineVariant">#27272A</item>
+        <item name="colorSurfaceContainerLowest">#000000</item>
+        <item name="colorSurfaceContainerLow">#09090B</item>
+        <item name="colorSurfaceContainer">#121215</item>
+        <item name="colorSurfaceContainerHigh">#18181B</item>
+        <item name="colorSurfaceContainerHighest">#27272A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
+

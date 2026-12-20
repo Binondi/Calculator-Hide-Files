@@ -738,8 +738,6 @@ class MainActivity : BaseCalculatorActivity(), DialogActionsCallback, DialogUtil
     private fun calculateResult() {
         val rawExpression = currentExpression.replace(",", "")
         if (rawExpression == "123456") {
-            val app = application as CalculatorApp
-            app.isVaultSessionActive = true
             val intent = Intent(this, SetupPasswordActivity::class.java)
             startActivity(intent)
             clearDisplay()

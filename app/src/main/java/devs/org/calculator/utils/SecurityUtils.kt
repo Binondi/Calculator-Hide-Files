@@ -755,8 +755,355 @@ object SecurityUtils {
     }
 
     // ==========================================
-    // Previews (Safe, Cached, Atomic)
+    // Previews (In-Memory First + Safe Cache Wipe)
     // ==========================================
+
+    const val MAX_IN_MEMORY_IMAGE_BYTES = 20L * 1024L * 1024L
+
+    /**
+     * Opens a seekable, low-RAM (<3 MB) MediaDataSource backed directly by an ENC3 v2
+     * chunked encrypted file. Zero plaintext is ever written to disk.
+     * Returns null for non-v2/legacy/invalid files so callers can fall back cleanly.
+     */
+    fun openEncryptedMediaDataSource(context: Context, inputFile: File): android.media.MediaDataSource? {
+        if (!inputFile.exists() || inputFile.length() < 32) return null
+        val keyStore = context.getSharedPreferences("keystore", Context.MODE_PRIVATE)
+        val previousKeys = keyStore.getStringSet("previous_custom_keys", emptySet()).orEmpty()
+        val keys = buildList {
+            add(getMasterKeyString(context))
+            if (hasCustomKey(context)) add(getDeviceMasterKeyString(context))
+            previousKeys.forEach { if (it.isNotBlank()) add(it) }
+        }
+        for (masterKey in keys) {
+            val ds = tryCreateChunkedMediaDataSource(context, inputFile, masterKey)
+            if (ds != null) return ds
+        }
+        return null
+    }
+
+    private fun tryCreateChunkedMediaDataSource(
+        context: Context,
+        inputFile: File,
+        masterKey: String
+    ): android.media.MediaDataSource? {
+        var raf: java.io.RandomAccessFile? = null
+        return try {
+            raf = java.io.RandomAccessFile(inputFile, "r")
+            val fileLen = raf.length()
+
+            val magic = ByteArray(4)
+            raf.readFully(magic)
+            if (!magic.contentEquals(MAGIC)) { raf.close(); return null }
+
+            val version = raf.readByte()
+            if (version != FORMAT_VERSION_CHUNKED) { raf.close(); return null }
+
+            val salt = ByteArray(SALT_LENGTH_BYTES)
+            raf.readFully(salt)
+
+            raf.seek(raf.filePointer + GCM_IV_LENGTH_BYTES)
+            val metaLen = raf.readInt()
+            if (metaLen <= 0 || metaLen > 64 * 1024) { raf.close(); return null }
+            raf.seek(raf.filePointer + metaLen)
+
+            val thumbLen = raf.readInt()
+            if (thumbLen < 0 || thumbLen > MAX_EMBEDDED_THUMB_BYTES) { raf.close(); return null }
+            if (thumbLen > 0) raf.seek(raf.filePointer + GCM_IV_LENGTH_BYTES + thumbLen)
+
+            val payloadIv = ByteArray(GCM_IV_LENGTH_BYTES)
+            raf.readFully(payloadIv)
+
+            val secretKey = derivePbkdf2Key(context, salt, masterKey)
+
+            val offsets = ArrayList<Long>()
+            val cipherLens = ArrayList<Int>()
+            val plainStarts = ArrayList<Long>()
+            val plainLens = ArrayList<Int>()
+            var totalPlain = 0L
+
+            while (raf.filePointer + 4 <= fileLen) {
+                val cLen = raf.readInt()
+                if (cLen <= 16 || cLen > CHUNK_SIZE + 64) { raf.close(); return null }
+                val cStart = raf.filePointer
+                if (cStart + cLen > fileLen) { raf.close(); return null }
+                val pLen = cLen - (GCM_TAG_LENGTH_BITS / 8)
+                offsets.add(cStart)
+                cipherLens.add(cLen)
+                plainStarts.add(totalPlain)
+                plainLens.add(pLen)
+                totalPlain += pLen
+                raf.seek(cStart + cLen)
+            }
+            if (offsets.isEmpty()) { raf.close(); return null }
+
+            val dataSource = ChunkedEncryptedMediaDataSource(
+                raf = raf,
+                secretKey = secretKey,
+                payloadIv = payloadIv,
+                chunkOffsets = offsets.toLongArray(),
+                chunkCipherLengths = cipherLens.toIntArray(),
+                chunkPlainStarts = plainStarts.toLongArray(),
+                chunkPlainLengths = plainLens.toIntArray(),
+                totalPlainSize = totalPlain
+            )
+
+            if (!dataSource.warmFirstChunk()) {
+                dataSource.close()
+                return null
+            }
+            dataSource
+        } catch (_: Throwable) {
+            try { raf?.close() } catch (_: Exception) {}
+            null
+        }
+    }
+
+    private class ChunkedEncryptedMediaDataSource(
+        private val raf: java.io.RandomAccessFile,
+        private val secretKey: javax.crypto.SecretKey,
+        private val payloadIv: ByteArray,
+        private val chunkOffsets: LongArray,
+        private val chunkCipherLengths: IntArray,
+        private val chunkPlainStarts: LongArray,
+        private val chunkPlainLengths: IntArray,
+        private val totalPlainSize: Long
+    ) : android.media.MediaDataSource() {
+
+        private val lock = Any()
+        private var closed = false
+        private val cache = object : LinkedHashMap<Int, ByteArray>(4, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, ByteArray>?): Boolean {
+                return size > 3
+            }
+        }
+
+        fun warmFirstChunk(): Boolean = synchronized(lock) {
+            return getOrDecryptChunk(0) != null
+        }
+
+        private fun getOrDecryptChunk(index: Int): ByteArray? {
+            if (closed || index < 0 || index >= chunkOffsets.size) return null
+            cache[index]?.let { return it }
+            return try {
+                val enc = ByteArray(chunkCipherLengths[index])
+                raf.seek(chunkOffsets[index])
+                raf.readFully(enc)
+                val isLast: Byte = if (index == chunkOffsets.lastIndex) 1 else 0
+                val chunkIv = deriveChunkIv(payloadIv, index)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, chunkIv))
+                cipher.updateAAD(chunkAad(index, isLast))
+                val plain = cipher.doFinal(enc)
+                cache[index] = plain
+                plain
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun findChunkIndex(position: Long): Int {
+            var lo = 0
+            var hi = chunkPlainStarts.lastIndex
+            while (lo <= hi) {
+                val mid = (lo + hi) ushr 1
+                val start = chunkPlainStarts[mid]
+                val end = start + chunkPlainLengths[mid]
+                when {
+                    position < start -> hi = mid - 1
+                    position >= end -> lo = mid + 1
+                    else -> return mid
+                }
+            }
+            return -1
+        }
+
+        override fun getSize(): Long = totalPlainSize
+
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+            if (position < 0 || size == 0) return 0
+            if (position >= totalPlainSize) return -1
+            synchronized(lock) {
+                if (closed) return -1
+                val toRead = minOf(size.toLong(), totalPlainSize - position).toInt()
+                var copied = 0
+                var curPos = position
+                while (copied < toRead) {
+                    val idx = findChunkIndex(curPos)
+                    if (idx < 0) return if (copied > 0) copied else -1
+                    val plain = getOrDecryptChunk(idx) ?: return -1
+                    val inChunkOffset = (curPos - chunkPlainStarts[idx]).toInt()
+                    val available = plain.size - inChunkOffset
+                    if (available <= 0) break
+                    val copyLen = minOf(available, toRead - copied)
+                    System.arraycopy(plain, inChunkOffset, buffer, offset + copied, copyLen)
+                    copied += copyLen
+                    curPos += copyLen
+                }
+                return copied
+            }
+        }
+
+        override fun close() {
+            synchronized(lock) {
+                if (!closed) {
+                    closed = true
+                    cache.clear()
+                    try { raf.close() } catch (_: Exception) {}
+                }
+            }
+        }
+    }
+
+    fun clearPreviewCache(context: Context) {
+        try {
+            val previewDir = File(context.cacheDir, "previews")
+            if (previewDir.exists()) {
+                previewDir.deleteRecursively()
+            }
+            context.cacheDir.listFiles()?.forEach { f ->
+                if (f.isFile && (f.name.startsWith("preview_") || f.name.startsWith("temp_audio") || f.name.startsWith("info_"))) {
+                    try { f.delete() } catch (_: Exception) {}
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Decrypts an ENC3 v1/v2 encrypted file directly into a RAM ByteArray without
+     * writing any plaintext to disk. Returns null if the file exceeds [maxBytes]
+     * (low-RAM safety) or uses legacy format, so callers can fall back gracefully.
+     */
+    fun decryptBytesToMemory(
+        context: Context,
+        inputFile: File,
+        maxBytes: Long = MAX_IN_MEMORY_IMAGE_BYTES
+    ): ByteArray? {
+        if (!inputFile.exists() || inputFile.length() < 16 || inputFile.length() > maxBytes) {
+            return null
+        }
+        if (!isNewFormat(inputFile)) return null
+
+        return synchronized(decryptLock) {
+            attemptDecryptBytesToMemory(context, inputFile, getMasterKeyString(context), maxBytes)?.let { return it }
+            if (hasCustomKey(context)) {
+                attemptDecryptBytesToMemory(context, inputFile, getDeviceMasterKeyString(context), maxBytes)?.let { return it }
+            }
+            val keyStore = context.getSharedPreferences("keystore", Context.MODE_PRIVATE)
+            val previousKeys = keyStore.getStringSet("previous_custom_keys", emptySet()).orEmpty()
+            for (oldKey in previousKeys) {
+                if (oldKey.isNotBlank()) {
+                    attemptDecryptBytesToMemory(context, inputFile, oldKey, maxBytes)?.let { return it }
+                }
+            }
+            null
+        }
+    }
+
+    private fun attemptDecryptBytesToMemory(
+        context: Context,
+        inputFile: File,
+        masterKey: String,
+        maxBytes: Long
+    ): ByteArray? {
+        return try {
+            val out = java.io.ByteArrayOutputStream(
+                inputFile.length().coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            )
+            FileInputStream(inputFile).use { fis ->
+                val dis = DataInputStream(fis)
+
+                val magic = ByteArray(4)
+                dis.readFully(magic)
+                if (!magic.contentEquals(MAGIC)) return null
+
+                val version = dis.readByte()
+                if (version != FORMAT_VERSION && version != FORMAT_VERSION_CHUNKED) return null
+
+                val salt = ByteArray(SALT_LENGTH_BYTES)
+                dis.readFully(salt)
+
+                val metaIv = ByteArray(GCM_IV_LENGTH_BYTES)
+                dis.readFully(metaIv)
+
+                val metaLen = dis.readInt()
+                if (metaLen <= 0 || metaLen > 64 * 1024) return null
+
+                val encMeta = ByteArray(metaLen)
+                dis.readFully(encMeta)
+
+                if (version == FORMAT_VERSION_CHUNKED) {
+                    val thumbLen = dis.readInt()
+                    if (thumbLen < 0 || thumbLen > MAX_EMBEDDED_THUMB_BYTES) return null
+                    if (thumbLen > 0) {
+                        val skipBuf = ByteArray(GCM_IV_LENGTH_BYTES + thumbLen)
+                        dis.readFully(skipBuf)
+                    }
+                }
+
+                val payloadIv = ByteArray(GCM_IV_LENGTH_BYTES)
+                dis.readFully(payloadIv)
+
+                val secretKey = derivePbkdf2Key(context, salt, masterKey)
+                val payloadCipher = Cipher.getInstance("AES/GCM/NoPadding")
+
+                var totalWritten = 0L
+                if (version == FORMAT_VERSION_CHUNKED) {
+                    var chunkLen = try {
+                        dis.readInt()
+                    } catch (_: java.io.EOFException) {
+                        return null
+                    }
+                    var chunkIndex = 0
+                    while (true) {
+                        if (chunkLen <= 16 || chunkLen > CHUNK_SIZE + 64) return null
+                        val encChunk = ByteArray(chunkLen)
+                        dis.readFully(encChunk)
+                        val nextChunkLen = try {
+                            dis.readInt()
+                        } catch (_: java.io.EOFException) {
+                            -1
+                        }
+                        val isLast: Byte = if (nextChunkLen == -1) 1 else 0
+                        val chunkIv = deriveChunkIv(payloadIv, chunkIndex)
+                        payloadCipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, chunkIv))
+                        payloadCipher.updateAAD(chunkAad(chunkIndex, isLast))
+                        val plainChunk = payloadCipher.doFinal(encChunk)
+                        totalWritten += plainChunk.size
+                        if (totalWritten > maxBytes) return null
+                        out.write(plainChunk)
+                        if (nextChunkLen == -1) break
+                        chunkLen = nextChunkLen
+                        chunkIndex++
+                    }
+                } else {
+                    payloadCipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH_BITS, payloadIv))
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    var bytesRead: Int
+                    while (fis.read(buffer).also { bytesRead = it } != -1) {
+                        val outBuffer = payloadCipher.update(buffer, 0, bytesRead)
+                        if (outBuffer != null && outBuffer.isNotEmpty()) {
+                            totalWritten += outBuffer.size
+                            if (totalWritten > maxBytes) return null
+                            out.write(outBuffer)
+                        }
+                    }
+                    val finalBytes = payloadCipher.doFinal()
+                    if (finalBytes != null && finalBytes.isNotEmpty()) {
+                        totalWritten += finalBytes.size
+                        if (totalWritten > maxBytes) return null
+                        out.write(finalBytes)
+                    }
+                }
+            }
+            val result = out.toByteArray()
+            if (result.isEmpty()) null else result
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun getDecryptedPreviewFile(context: Context, meta: HiddenFileEntity): File? {
         try {

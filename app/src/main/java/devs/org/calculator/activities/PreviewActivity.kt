@@ -2,21 +2,38 @@ package devs.org.calculator.activities
 
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
+import android.text.format.Formatter
+import android.view.Gravity
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.MimeTypeMap
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import devs.org.calculator.R
 import devs.org.calculator.adapters.ImagePreviewAdapter
 import devs.org.calculator.database.AppDatabase
@@ -25,8 +42,14 @@ import devs.org.calculator.databinding.ActivityPreviewBinding
 import devs.org.calculator.utils.DialogUtil
 import devs.org.calculator.utils.FileManager
 import devs.org.calculator.utils.SecurityUtils
+import devs.org.calculator.utils.VaultMetadataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class PreviewActivity : BaseActivity() {
 
@@ -77,6 +100,7 @@ class PreviewActivity : BaseActivity() {
         setupFileType()
         loadFiles()
         setupImagePreview()
+        setupToolbarMenu()
         setupClickListeners()
         setupPageChangeCallback()
         setupBackPressed()
@@ -489,6 +513,463 @@ class PreviewActivity : BaseActivity() {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         } else {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
+
+    private fun setupToolbarMenu() {
+        val menu = binding.toolBar.menu
+        menu.clear()
+
+        val editIcon = ContextCompat.getDrawable(this, R.drawable.ic_edit)?.mutate()?.apply {
+            setTint(Color.WHITE)
+        }
+        menu.add(0, 1001, 0, "Rename").apply {
+            icon = editIcon
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
+
+        val infoIcon = ContextCompat.getDrawable(this, R.drawable.ic_info)?.mutate()?.apply {
+            setTint(Color.WHITE)
+        }
+        menu.add(0, 1002, 1, "Info").apply {
+            icon = infoIcon
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
+
+        binding.toolBar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1001 -> {
+                    showRenameDialog()
+                    true
+                }
+                1002 -> {
+                    showFileInfoBottomSheet()
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private data class ResolvedFileMeta(
+        val displayName: String,
+        val baseName: String,
+        val extension: String,
+        val isEncrypted: Boolean,
+        val originalPath: String?,
+        val importTimeMs: Long
+    )
+
+    private suspend fun resolveFileMeta(file: File): ResolvedFileMeta = withContext(Dispatchers.IO) {
+        val hiddenFile = hiddenFileRepository.getHiddenFileByPath(file.absolutePath)
+        val storedMeta = VaultMetadataStore.getMetadata(file)
+        val isEncrypted = hiddenFile?.isEncrypted == true || file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)
+        val headerMeta = if (file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)) {
+            try {
+                SecurityUtils.readMetadataFromEncryptedFile(this@PreviewActivity, file)
+            } catch (_: Exception) {
+                null
+            }
+        } else null
+
+        val rawDisplayName = storedMeta?.originalName?.takeIf { it.isNotBlank() }
+            ?: hiddenFile?.fileName?.takeIf { it.isNotBlank() }
+            ?: headerMeta?.originalFileName?.takeIf { it.isNotBlank() }
+            ?: if (isEncrypted && file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)) {
+                val base = file.name.removeSuffix(FileManager.ENCRYPTED_EXTENSION)
+                val ext = (hiddenFile?.originalExtension ?: headerMeta?.originalExtension).orEmpty()
+                if (ext.isNotBlank() && !base.endsWith(ext, ignoreCase = true)) "$base$ext" else base
+            } else {
+                file.name
+            }
+
+        val extFromHeader = hiddenFile?.originalExtension?.takeIf { it.isNotBlank() }
+            ?: headerMeta?.originalExtension?.takeIf { it.isNotBlank() }
+        val normalizedHeaderExt = extFromHeader?.let { if (it.startsWith(".")) it else ".$it" }
+
+        val dotIdx = rawDisplayName.lastIndexOf('.')
+        val baseName: String
+        val extension: String
+        if (dotIdx > 0 && dotIdx < rawDisplayName.length - 1) {
+            baseName = rawDisplayName.substring(0, dotIdx)
+            extension = rawDisplayName.substring(dotIdx)
+        } else if (isEncrypted && !normalizedHeaderExt.isNullOrBlank()) {
+            baseName = rawDisplayName.removeSuffix(FileManager.ENCRYPTED_EXTENSION)
+            extension = normalizedHeaderExt
+        } else {
+            baseName = rawDisplayName
+            extension = ""
+        }
+
+        val finalDisplayName = if (extension.isNotEmpty() && !rawDisplayName.endsWith(extension, ignoreCase = true)) {
+            "$baseName$extension"
+        } else {
+            rawDisplayName
+        }
+
+        ResolvedFileMeta(
+            displayName = finalDisplayName,
+            baseName = baseName,
+            extension = extension,
+            isEncrypted = isEncrypted,
+            originalPath = storedMeta?.originalPath,
+            importTimeMs = hiddenFile?.dateAdded ?: file.lastModified()
+        )
+    }
+
+    private fun showRenameDialog() {
+        if (files.isEmpty() || currentPosition >= files.size) return
+        val file = files[currentPosition]
+        val dp = resources.displayMetrics.density
+
+        lifecycleScope.launch {
+            val meta = resolveFileMeta(file)
+            if (isFinishing || isDestroyed) return@launch
+
+            val container = LinearLayout(this@PreviewActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (4 * dp).toInt())
+            }
+
+            val inputLayout = TextInputLayout(this@PreviewActivity).apply {
+                hint = "File name"
+                if (meta.extension.isNotEmpty()) {
+                    suffixText = meta.extension
+                    helperText = "File extension (${meta.extension}) cannot be changed"
+                } else {
+                    helperText = "Enter a new name for this file"
+                }
+                boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
+            }
+
+            val editText = TextInputEditText(this@PreviewActivity).apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                setText(meta.baseName)
+                setSelection(meta.baseName.length)
+                maxLines = 1
+            }
+            inputLayout.addView(editText)
+            container.addView(inputLayout)
+
+            MaterialAlertDialogBuilder(this@PreviewActivity)
+                .setTitle("Rename File")
+                .setView(container)
+                .setNegativeButton(getString(R.string.cancel), null)
+                .setPositiveButton("Rename") { _, _ ->
+                    val rawNewBase = editText.text?.toString()?.trim().orEmpty()
+                    if (rawNewBase.isEmpty()) {
+                        Toast.makeText(this@PreviewActivity, "File name cannot be empty", Toast.LENGTH_SHORT).show()
+                        return@setPositiveButton
+                    }
+                    if (rawNewBase.any { it in charArrayOf('/', '\\', ':', '*', '?', '"', '<', '>', '|') }) {
+                        Toast.makeText(this@PreviewActivity, "Name contains invalid characters", Toast.LENGTH_SHORT).show()
+                        return@setPositiveButton
+                    }
+                    if (rawNewBase == meta.baseName) return@setPositiveButton
+
+                    val newDisplayName = rawNewBase + meta.extension
+                    performFileRename(file, meta, rawNewBase, newDisplayName)
+                }
+                .show()
+        }
+    }
+
+    private fun performFileRename(
+        oldFile: File,
+        meta: ResolvedFileMeta,
+        newBaseName: String,
+        newDisplayName: String
+    ) {
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val parent = oldFile.parentFile ?: return@withContext Result.failure<File>(Exception("Invalid folder"))
+                val targetFileName = if (oldFile.name.endsWith(FileManager.ENCRYPTED_EXTENSION)) {
+                    "$newBaseName${FileManager.ENCRYPTED_EXTENSION}"
+                } else {
+                    newDisplayName
+                }
+                val newFile = File(parent, targetFileName)
+
+                if (newFile.absolutePath == oldFile.absolutePath) {
+                    VaultMetadataStore.saveMetadata(oldFile, newDisplayName, meta.originalPath)
+                    return@withContext Result.success(oldFile)
+                }
+                if (newFile.exists()) {
+                    return@withContext Result.failure(Exception("A file with that name already exists"))
+                }
+
+                val renamed = oldFile.renameTo(newFile)
+                if (!renamed) {
+                    return@withContext Result.failure(Exception("Could not rename file"))
+                }
+
+                try {
+                    VaultMetadataStore.renameKey(oldFile, newFile)
+                    VaultMetadataStore.saveMetadata(newFile, newDisplayName, meta.originalPath)
+
+                    val oldEntity = hiddenFileRepository.getHiddenFileByPath(oldFile.absolutePath)
+                    if (oldEntity != null) {
+                        hiddenFileRepository.deleteHiddenFile(oldEntity)
+                        hiddenFileRepository.insertHiddenFile(
+                            oldEntity.copy(
+                                filePath = newFile.absolutePath,
+                                fileName = newDisplayName,
+                                encryptedFileName = newFile.name
+                            )
+                        )
+                    }
+                } catch (_: Exception) {
+                }
+
+                Result.success(newFile)
+            }
+
+            result.onSuccess { newFile ->
+                if (currentPosition in files.indices) {
+                    files[currentPosition] = newFile
+                    adapter.submitFiles(ArrayList(files)) {
+                        if (currentPosition in files.indices) {
+                            binding.viewPager.setCurrentItem(currentPosition, false)
+                            updateFileInfo()
+                        }
+                    }
+                }
+                Toast.makeText(this@PreviewActivity, "Renamed to $newDisplayName", Toast.LENGTH_SHORT).show()
+            }.onFailure { err ->
+                Toast.makeText(this@PreviewActivity, err.message ?: "Rename failed", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showFileInfoBottomSheet() {
+        if (files.isEmpty() || currentPosition >= files.size) return
+        val file = files[currentPosition]
+
+        lifecycleScope.launch {
+            val infoRows = withContext(Dispatchers.IO) {
+                val meta = resolveFileMeta(file)
+                val folderName = file.parentFile?.name ?: "Vault"
+                val extNoDot = meta.extension.removePrefix(".").lowercase(Locale.ROOT)
+                val mimeType = if (extNoDot.isNotEmpty()) {
+                    MimeTypeMap.getSingleton().getMimeTypeFromExtension(extNoDot)
+                } else {
+                    null
+                } ?: when (type) {
+                    "IMAGE" -> "image/*"
+                    "VIDEO" -> "video/*"
+                    "AUDIO" -> "audio/*"
+                    else -> "application/octet-stream"
+                }
+
+                val encryptionText = if (meta.isEncrypted) {
+                    "AES-256-GCM (CHFE)"
+                } else {
+                    "Not Encrypted"
+                }
+
+                val dateFormat = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+                val importTimeText = dateFormat.format(Date(meta.importTimeMs))
+                val sizeText = Formatter.formatFileSize(this@PreviewActivity, file.length())
+
+                val pixelsText = getMediaResolution(file, meta.isEncrypted, mimeType)
+
+                listOf(
+                    "File Name" to meta.displayName,
+                    "Folder Name" to folderName,
+                    "File Extension" to (meta.extension.ifEmpty { "None" }),
+                    "MIME Type" to mimeType,
+                    "Encryption" to encryptionText,
+                    "Import Time" to importTimeText,
+                    "Size" to sizeText,
+                    "Pixels" to pixelsText
+                )
+            }
+
+            if (isFinishing || isDestroyed) return@launch
+
+            val dp = resources.displayMetrics.density
+            val sheet = BottomSheetDialog(this@PreviewActivity)
+            val cardColor = MaterialColors.getColor(
+                this@PreviewActivity,
+                com.google.android.material.R.attr.colorSurfaceContainer,
+                Color.parseColor("#F3F3F3")
+            )
+            val onSurfaceColor = MaterialColors.getColor(
+                this@PreviewActivity,
+                com.google.android.material.R.attr.colorOnSurface,
+                Color.BLACK
+            )
+            val onSurfaceVariant = MaterialColors.getColor(
+                this@PreviewActivity,
+                com.google.android.material.R.attr.colorOnSurfaceVariant,
+                Color.DKGRAY
+            )
+            val outlineColor = MaterialColors.getColor(
+                this@PreviewActivity,
+                com.google.android.material.R.attr.colorOutlineVariant,
+                Color.LTGRAY
+            )
+
+            val root = LinearLayout(this@PreviewActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt())
+            }
+
+            val handle = View(this@PreviewActivity).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = 4 * dp
+                    setColor(outlineColor)
+                }
+                layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), (4 * dp).toInt()).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = (16 * dp).toInt()
+                }
+            }
+            root.addView(handle)
+
+            val title = TextView(this@PreviewActivity).apply {
+                text = "File Info"
+                textSize = 20f
+                setTextColor(onSurfaceColor)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding((4 * dp).toInt(), 0, 0, (14 * dp).toInt())
+            }
+            root.addView(title)
+
+            val scroll = ScrollView(this@PreviewActivity)
+            val card = com.google.android.material.card.MaterialCardView(this@PreviewActivity).apply {
+                radius = 18 * dp
+                cardElevation = 0f
+                strokeWidth = (1 * dp).toInt()
+                strokeColor = outlineColor
+                setCardBackgroundColor(cardColor)
+            }
+            val list = LinearLayout(this@PreviewActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding((16 * dp).toInt(), (4 * dp).toInt(), (16 * dp).toInt(), (4 * dp).toInt())
+            }
+
+            infoRows.forEachIndexed { index, (label, value) ->
+                val row = LinearLayout(this@PreviewActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+                }
+                val labelView = TextView(this@PreviewActivity).apply {
+                    text = label
+                    textSize = 13.5f
+                    setTextColor(onSurfaceVariant)
+                    layoutParams = LinearLayout.LayoutParams((116 * dp).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                }
+                val valueView = TextView(this@PreviewActivity).apply {
+                    text = value
+                    textSize = 13.5f
+                    setTextColor(onSurfaceColor)
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setTextIsSelectable(true)
+                    gravity = Gravity.START
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginStart = (12 * dp).toInt()
+                    }
+                }
+                row.addView(labelView)
+                row.addView(valueView)
+                list.addView(row)
+
+                if (index < infoRows.lastIndex) {
+                    val divider = View(this@PreviewActivity).apply {
+                        setBackgroundColor(outlineColor)
+                        alpha = 0.4f
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            (1 * dp).toInt().coerceAtLeast(1)
+                        )
+                    }
+                    list.addView(divider)
+                }
+            }
+
+            card.addView(list)
+            scroll.addView(card)
+            root.addView(scroll)
+            sheet.setContentView(root)
+            sheet.show()
+        }
+    }
+
+    private fun getMediaResolution(file: File, isEncrypted: Boolean, mimeType: String): String {
+        if (!mimeType.startsWith("image/") && !mimeType.startsWith("video/")) {
+            return "N/A"
+        }
+        if (isEncrypted) {
+            // In-memory fast path (zero temp file written to disk)
+            if (mimeType.startsWith("image/")) {
+                val bytes = SecurityUtils.decryptBytesToMemory(this, file)
+                if (bytes != null) {
+                    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                    return if (opts.outWidth > 0 && opts.outHeight > 0) "${opts.outWidth} × ${opts.outHeight} px" else "N/A"
+                }
+            } else if (mimeType.startsWith("video/")) {
+                val ds = SecurityUtils.openEncryptedMediaDataSource(this, file)
+                if (ds != null) {
+                    val retriever = MediaMetadataRetriever()
+                    return try {
+                        retriever.setDataSource(ds)
+                        val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                        val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                        if (w > 0 && h > 0) "$w × $h px" else "N/A"
+                    } catch (_: Exception) {
+                        "N/A"
+                    } finally {
+                        try { retriever.release() } catch (_: Exception) {}
+                        try { ds.close() } catch (_: Exception) {}
+                    }
+                }
+            }
+            return try {
+                val temp = File.createTempFile("info_", ".tmp", cacheDir)
+                try {
+                    val ok = SecurityUtils.decryptFile(this, file, temp)
+                    if (!ok || !temp.exists() || temp.length() == 0L) {
+                        "N/A"
+                    } else {
+                        readDimensionsFromPlainFile(temp, mimeType)
+                    }
+                } finally {
+                    temp.delete()
+                }
+            } catch (_: Exception) {
+                "N/A"
+            }
+        }
+        return readDimensionsFromPlainFile(file, mimeType)
+    }
+
+    private fun readDimensionsFromPlainFile(file: File, mimeType: String): String {
+        return try {
+            if (mimeType.startsWith("image/")) {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, opts)
+                if (opts.outWidth > 0 && opts.outHeight > 0) {
+                    "${opts.outWidth} × ${opts.outHeight} px"
+                } else {
+                    "N/A"
+                }
+            } else {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(file.absolutePath)
+                    val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                    val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                    if (w > 0 && h > 0) "$w × $h px" else "N/A"
+                } finally {
+                    retriever.release()
+                }
+            }
+        } catch (_: Exception) {
+            "N/A"
         }
     }
 }

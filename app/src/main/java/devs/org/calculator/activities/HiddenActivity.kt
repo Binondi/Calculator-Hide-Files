@@ -31,6 +31,7 @@ import devs.org.calculator.utils.FolderManager
 import devs.org.calculator.utils.PrefsUtil
 import devs.org.calculator.utils.SecurityUtils
 import devs.org.calculator.utils.TelegramAnimations
+import devs.org.calculator.utils.expandFully
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,6 +77,7 @@ class HiddenActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshCurrentView()
         checkAndPromptMigration()
     }
 
@@ -169,6 +171,18 @@ class HiddenActivity : BaseActivity() {
                 devs.org.calculator.utils.SortPrefsHelper.SORT_ITEMS_DESC to "Items (Most)",
                 devs.org.calculator.utils.SortPrefsHelper.SORT_ITEMS_ASC to "Items (Least)"
             ),
+            vaultCardsCustomization = devs.org.calculator.utils.SortPrefsHelper.VaultCardsCustomization(
+                initialShowStorage = prefs.getBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_SHOW_VAULT_STORAGE, true),
+                initialShowTrash = prefs.getBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_SHOW_VAULT_TRASH, true),
+                onShowStorageChanged = { show ->
+                    prefs.setBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_SHOW_VAULT_STORAGE, show)
+                    applyVaultCardsVisibility()
+                },
+                onShowTrashChanged = { show ->
+                    prefs.setBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_SHOW_VAULT_TRASH, show)
+                    applyVaultCardsVisibility()
+                }
+            ),
             onViewModeChanged = { newIsList ->
                 prefs.setBoolean("isList", newIsList)
                 refreshCurrentView()
@@ -197,6 +211,54 @@ class HiddenActivity : BaseActivity() {
         binding.deleteSelected.setOnClickListener {
             deleteSelectedItems()
         }
+
+        binding.cardStorageBar.setOnClickListener {
+            devs.org.calculator.utils.VaultStorageBottomSheet.show(this, hiddenDir)
+        }
+
+        binding.cardTrashBar.setOnClickListener {
+            showProFeaturesShowcaseSheet()
+        }
+    }
+
+    private fun showProFeaturesShowcaseSheet() {
+        if (isFinishing || isDestroyed) return
+        ProFeaturesActivity.open(this)
+    }
+
+    private fun refreshStorageBar() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            var totalBytes = 0L
+            if (hiddenDir.exists()) {
+                hiddenDir.walkTopDown()
+                    .filter { it.isFile && it.name != ".nomedia" && it.name != devs.org.calculator.utils.VaultMetadataStore.META_FILE_NAME }
+                    .forEach { totalBytes += it.length() }
+            }
+            val statDir = if (hiddenDir.exists()) hiddenDir else filesDir
+            val stat = android.os.StatFs(statDir.absolutePath)
+            val deviceTotal = stat.totalBytes.coerceAtLeast(1L)
+            val deviceFree = stat.availableBytes
+            val vaultPct = ((totalBytes * 100L) / deviceTotal).toInt().coerceIn(0, 100)
+            val barPct = if (totalBytes > 0L) vaultPct.coerceAtLeast(2) else 0
+            val usedStr = android.text.format.Formatter.formatFileSize(this@HiddenActivity, totalBytes)
+            val freeStr = android.text.format.Formatter.formatFileSize(this@HiddenActivity, deviceFree)
+
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                binding.tvStorageBarStats.text = "$usedStr used • $freeStr free"
+                binding.progressStorageBar.progress = barPct
+                applyVaultCardsVisibility()
+            }
+        }
+    }
+
+    private fun applyVaultCardsVisibility() {
+        val prefs = PrefsUtil(this)
+        val showStorage = prefs.getBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_SHOW_VAULT_STORAGE, true)
+        val showTrash = prefs.getBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_SHOW_VAULT_TRASH, true)
+        binding.cardStorageBar.visibility = if (showStorage) View.VISIBLE else View.GONE
+        binding.trashCardWrapper.visibility = if (showTrash) View.VISIBLE else View.GONE
+        binding.vaultHeaderContainer.visibility = if (showStorage || showTrash) View.VISIBLE else View.GONE
     }
 
     private fun refreshCurrentView() {
@@ -207,6 +269,7 @@ class HiddenActivity : BaseActivity() {
             listFoldersInHiddenDirectory()
         }
         updateToolbarMenu()
+        refreshStorageBar()
     }
 
     private fun listFoldersInHiddenDirectory() {

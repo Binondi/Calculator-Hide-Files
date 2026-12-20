@@ -79,6 +79,10 @@ class ViewFolderActivity : BaseActivity() {
     private lateinit var takePhotoLauncher: ActivityResultLauncher<Intent>
     private lateinit var cameraPermissionLauncher: ActivityResultLauncher<String>
     private var tempPhotoFile: File? = null
+    private var tempVideoFile: File? = null
+    private var pendingCaptureVideo = false
+    private lateinit var takeVideoLauncher: ActivityResultLauncher<Intent>
+    private lateinit var audioPermissionLauncher: ActivityResultLauncher<String>
 
     private var customDialog: androidx.appcompat.app.AlertDialog? = null
 
@@ -102,15 +106,44 @@ class ViewFolderActivity : BaseActivity() {
         setupClickListeners()
         setupBackPressed()
         closeFabs()
-        val folder = intent.getStringExtra("folder").toString()
-        currentFolder = File(folder)
-        if (currentFolder != null){
+        val folder = intent.getStringExtra("folder")?.takeIf { it.isNotBlank() }
+        currentFolder = folder?.let { File(it) }
+        if (currentFolder != null) {
             openFolder(currentFolder!!)
-        }else {
+        } else {
             showEmptyState()
         }
 
         setupActivityResultLaunchers()
+        handleAutoActionIfRequested()
+    }
+
+    private fun handleAutoActionIfRequested() {
+        val action = intent.getStringExtra("extra_auto_action") ?: return
+        intent.removeExtra("extra_auto_action")
+        window.decorView.post {
+            if (isFinishing || isDestroyed) return@post
+            when (action) {
+                "photo" -> {
+                    pendingCaptureVideo = false
+                    checkCameraPermissionAndOpen()
+                }
+                "video" -> {
+                    pendingCaptureVideo = true
+                    checkCameraPermissionAndOpen()
+                }
+                "voice_memo" -> {
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        devs.org.calculator.utils.VoiceMemoBottomSheet.show(this) { memoFile ->
+                            val uri = FileProvider.getUriForFile(this, "devs.org.calculator.fileprovider", memoFile)
+                            processSelectedFiles(listOf(uri), isFromCamera = true)
+                        }
+                    } else {
+                        audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            }
+        }
     }
 
     private fun initialize() {
@@ -133,13 +166,33 @@ class ViewFolderActivity : BaseActivity() {
         }
         cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             if (isGranted) {
-                openCamera()
+                if (pendingCaptureVideo) openVideoCamera() else openCamera()
             } else {
                 if (!shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
                     showCameraSettingsBottomSheet()
                 } else {
                     Toast.makeText(this, getString(R.string.camera_permission_denied), Toast.LENGTH_SHORT).show()
                 }
+            }
+        }
+        takeVideoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                tempVideoFile?.let { file ->
+                    if (file.exists() && file.length() > 0) {
+                        val uri = FileProvider.getUriForFile(this, "devs.org.calculator.fileprovider", file)
+                        processSelectedFiles(listOf(uri), isFromCamera = true)
+                    }
+                }
+            }
+        }
+        audioPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                devs.org.calculator.utils.VoiceMemoBottomSheet.show(this) { recordedFile ->
+                    val uri = FileProvider.getUriForFile(this, "devs.org.calculator.fileprovider", recordedFile)
+                    processSelectedFiles(listOf(uri), isFromCamera = true)
+                }
+            } else {
+                Toast.makeText(this, "Microphone permission is required to record voice memos", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -175,30 +228,44 @@ class ViewFolderActivity : BaseActivity() {
         customDialog?.show()
         dialogShowTime = System.currentTimeMillis()
     }
+    override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        try { customDialog?.dismiss() } catch (_: Exception) {}
+        customDialog = null
+        try { tempPhotoFile?.delete() } catch (_: Exception) {}
+        try { tempVideoFile?.delete() } catch (_: Exception) {}
+        tempPhotoFile = null
+        tempVideoFile = null
+        super.onDestroy()
+    }
+
     private fun dismissCustomDialog() {
         val currentTime = System.currentTimeMillis()
         val elapsedTime = currentTime - dialogShowTime
 
-        if (elapsedTime < MINIMUM_DIALOG_DURATION) {
-            val remainingTime = MINIMUM_DIALOG_DURATION - elapsedTime
-            mainHandler.postDelayed({
-                customDialog?.dismiss()
+        val action = {
+            if (!isFinishing && !isDestroyed) {
+                try { customDialog?.dismiss() } catch (_: Exception) {}
                 customDialog = null
                 updateFilesToAdapter()
                 refreshCurrentFolder()
-            }, remainingTime)
+            } else {
+                customDialog = null
+            }
+        }
+        if (elapsedTime < MINIMUM_DIALOG_DURATION) {
+            val remainingTime = MINIMUM_DIALOG_DURATION - elapsedTime
+            mainHandler.postDelayed(action, remainingTime)
         } else {
-            customDialog?.dismiss()
-            customDialog = null
-            refreshCurrentFolder()
-            updateFilesToAdapter()
+            action()
         }
     }
 
     private fun updateFilesToAdapter() {
+        val folder = currentFolder ?: return
         val files = devs.org.calculator.utils.SortPrefsHelper.sortFiles(
             this,
-            folderManager.getFilesInFolder(currentFolder!!)
+            folderManager.getFilesInFolder(folder)
         )
         fileAdapter?.submitList(files)
     }
@@ -296,7 +363,10 @@ class ViewFolderActivity : BaseActivity() {
 
                                 mainHandler.postDelayed({
                                     dismissCustomDialog()
-                                    val files = folderManager.getFilesInFolder(targetFolder)
+                                    val files = devs.org.calculator.utils.SortPrefsHelper.sortFiles(
+                                        this@ViewFolderActivity,
+                                        folderManager.getFilesInFolder(targetFolder)
+                                    )
                                     if (files.isNotEmpty()) {
                                         binding.swipeLayout.visibility = View.VISIBLE
                                         binding.noItems.visibility = View.GONE
@@ -890,7 +960,28 @@ class ViewFolderActivity : BaseActivity() {
             }
         })
 
-        binding.takePhoto.setOnClickListener { checkCameraPermissionAndOpen() }
+        binding.takePhoto.setOnClickListener {
+            closeFabs()
+            showCaptureAndRecordSheet()
+        }
+        binding.chipFolderPhoto.setOnClickListener {
+            pendingCaptureVideo = false
+            checkCameraPermissionAndOpen()
+        }
+        binding.chipFolderVideo.setOnClickListener {
+            pendingCaptureVideo = true
+            checkCameraPermissionAndOpen()
+        }
+        binding.chipFolderVoiceMemo.setOnClickListener {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                devs.org.calculator.utils.VoiceMemoBottomSheet.show(this) { memoFile ->
+                    val uri = FileProvider.getUriForFile(this, "devs.org.calculator.fileprovider", memoFile)
+                    processSelectedFiles(listOf(uri), isFromCamera = true)
+                }
+            } else {
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
         binding.addImage.setOnClickListener { openFilePicker("image/*") }
         binding.addVideo.setOnClickListener { openFilePicker("video/*") }
         binding.addAudio.setOnClickListener { openFilePicker("audio/*") }
@@ -904,7 +995,7 @@ class ViewFolderActivity : BaseActivity() {
     private fun checkCameraPermissionAndOpen() {
         closeFabs()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            openCamera()
+            if (pendingCaptureVideo) openVideoCamera() else openCamera()
         } else {
             showCameraPermissionBottomSheet()
         }
@@ -1028,6 +1119,70 @@ class ViewFolderActivity : BaseActivity() {
         }
     }
 
+    private fun showCaptureAndRecordSheet() {
+        val options = listOf(
+            "Take Photo" to "Capture a photo directly into this folder",
+            "Record Video" to "Record a video directly into this folder",
+            "Record Voice Memo" to "Record an encrypted audio memo (.m4a)"
+        )
+        dialogUtil.showOptionPickerBottomSheet(
+            title = "Capture & Record",
+            subtitle = "Save directly into this vault folder",
+            options = options,
+            selectedIndex = -1
+        ) { which ->
+            when (which) {
+                0 -> {
+                    pendingCaptureVideo = false
+                    checkCameraPermissionAndOpen()
+                }
+                1 -> {
+                    pendingCaptureVideo = true
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        openVideoCamera()
+                    } else {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                }
+                2 -> {
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        devs.org.calculator.utils.VoiceMemoBottomSheet.show(this) { recordedFile ->
+                            val uri = FileProvider.getUriForFile(this, "devs.org.calculator.fileprovider", recordedFile)
+                            processSelectedFiles(listOf(uri), isFromCamera = true)
+                        }
+                    } else {
+                        audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openVideoCamera() {
+        val videoFile = try {
+            val storageDir = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+            File.createTempFile("TEMP_VIDEO_", ".mp4", storageDir).apply {
+                tempVideoFile = this
+            }
+        } catch (_: Exception) {
+            null
+        }
+        videoFile?.also {
+            try {
+                val videoUri = FileProvider.getUriForFile(this, "devs.org.calculator.fileprovider", it)
+                val videoIntent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {
+                    putExtra(MediaStore.EXTRA_OUTPUT, videoUri)
+                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                (application as CalculatorApp).isWaitingForResult = true
+                takeVideoLauncher.launch(videoIntent)
+            } catch (_: Exception) {
+                (application as CalculatorApp).isWaitingForResult = false
+                Toast.makeText(this, getString(R.string.unable_to_open_camera), Toast.LENGTH_SHORT).show()
+            }
+        } ?: Toast.makeText(this, getString(R.string.unable_to_create_temp_file), Toast.LENGTH_SHORT).show()
+    }
+
     private fun openFabs() {
         if (!isFabOpen) {
             isFabOpen = true
@@ -1040,6 +1195,21 @@ class ViewFolderActivity : BaseActivity() {
                 binding.addImage,
                 binding.takePhoto
             )
+            binding.badgeCreateFolderPro.animate().cancel()
+            binding.badgeCreateFolderPro.alpha = 0f
+            binding.badgeCreateFolderPro.scaleX = 0.65f
+            binding.badgeCreateFolderPro.scaleY = 0.65f
+            binding.badgeCreateFolderPro.translationY = (-6f + 18f) * density
+            binding.badgeCreateFolderPro.visibility = View.VISIBLE
+            binding.badgeCreateFolderPro.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .translationY(-6f * density)
+                .setStartDelay(0L)
+                .setDuration(240L)
+                .setInterpolator(TelegramAnimations.EASE_OUT_OVERSHOOT)
+                .start()
             fabs.forEachIndexed { index, fab ->
                 fab.animate().cancel()
                 fab.alpha = 0f
@@ -1078,6 +1248,26 @@ class ViewFolderActivity : BaseActivity() {
                 binding.addDocument,
                 binding.addFolder
             )
+            binding.badgeCreateFolderPro.animate().cancel()
+            binding.badgeCreateFolderPro.animate()
+                .alpha(0f)
+                .scaleX(0.65f)
+                .scaleY(0.65f)
+                .translationY((-6f + 16f) * density)
+                .setStartDelay(5 * 18L)
+                .setDuration(170L)
+                .setInterpolator(TelegramAnimations.EASE_OUT_QUINT)
+                .withEndAction {
+                    binding.badgeCreateFolderPro.animate().setStartDelay(0L)
+                    if (!isFabOpen) {
+                        binding.badgeCreateFolderPro.visibility = View.GONE
+                        binding.badgeCreateFolderPro.alpha = 1f
+                        binding.badgeCreateFolderPro.scaleX = 1f
+                        binding.badgeCreateFolderPro.scaleY = 1f
+                        binding.badgeCreateFolderPro.translationY = -6f * density
+                    }
+                }
+                .start()
             fabs.forEachIndexed { index, fab ->
                 fab.animate().cancel()
                 fab.animate()
@@ -1110,20 +1300,7 @@ class ViewFolderActivity : BaseActivity() {
 
     private fun showProFeaturesShowcaseSheet() {
         if (isFinishing || isDestroyed) return
-        val sheet = BottomSheetDialog(this)
-        sheet.expandFully()
-        val b = devs.org.calculator.databinding.BottomSheetProFeaturesBinding.inflate(layoutInflater)
-        sheet.setContentView(b.root)
-        TelegramAnimations.applyPressBounce(b.btnGetPro, 0.94f)
-        b.btnGetPro.setOnClickListener {
-            sheet.dismiss()
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://calculatorhidefiles.in/pro")))
-            } catch (_: Exception) {
-                Toast.makeText(this, "Could not open browser", Toast.LENGTH_SHORT).show()
-            }
-        }
-        sheet.show()
+        ProFeaturesActivity.open(this)
     }
 
     private fun showFileViewIcons() {

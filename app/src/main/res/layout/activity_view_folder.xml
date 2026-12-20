@@ -83,6 +83,84 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <HorizontalScrollView
+        android:id="@+id/folderQuickActionsScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="4dp"
+        android:scrollbars="none"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/cardSetKeyBanner">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/chipFolderPhoto"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="Take Photo"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="12sp"
+                app:backgroundTint="?attr/colorSurfaceContainer"
+                app:cornerRadius="18dp"
+                app:icon="@drawable/ic_camera"
+                app:iconPadding="6dp"
+                app:iconSize="16dp"
+                app:iconTint="?attr/colorOnSurface" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/chipFolderVideo"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="Record Video"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="12sp"
+                app:backgroundTint="?attr/colorSurfaceContainer"
+                app:cornerRadius="18dp"
+                app:icon="@drawable/ic_video"
+                app:iconPadding="6dp"
+                app:iconSize="16dp"
+                app:iconTint="?attr/colorOnSurface" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/chipFolderVoiceMemo"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="Voice Memo"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="12sp"
+                app:backgroundTint="?attr/colorSurfaceContainer"
+                app:cornerRadius="18dp"
+                app:icon="@drawable/ic_mic"
+                app:iconPadding="6dp"
+                app:iconSize="16dp"
+                app:iconTint="?attr/colorOnSurface" />
+
+        </LinearLayout>
+    </HorizontalScrollView>
+
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipeLayout"
         android:layout_width="match_parent"
@@ -90,7 +168,7 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/cardSetKeyBanner">
+        app:layout_constraintTop_toBottomOf="@+id/folderQuickActionsScroll">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerView"
@@ -235,7 +313,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginBottom="10dp"
-        android:text="Create Folder (PRO)"
+        android:text="Create Folder"
         android:textStyle="bold"
         android:visibility="gone"
         app:icon="@drawable/ic_create_new_folder"
@@ -246,6 +324,32 @@
         android:textColor="?attr/colorOnSecondaryContainer"
         app:layout_constraintBottom_toTopOf="@+id/fabExpend"
         app:layout_constraintEnd_toEndOf="@+id/fabExpend" />
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/badgeCreateFolderPro"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="6dp"
+        android:elevation="6dp"
+        android:translationY="-6dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/colorPrimary"
+        app:cardCornerRadius="8dp"
+        app:cardElevation="6dp"
+        app:strokeWidth="0dp"
+        app:layout_constraintEnd_toEndOf="@+id/addFolder"
+        app:layout_constraintTop_toTopOf="@+id/addFolder">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="1.5dp"
+            android:text="PRO"
+            android:textColor="?attr/colorOnPrimary"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+    </com.google.android.material.card.MaterialCardView>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fabExpend"

@@ -379,28 +379,7 @@ class SettingsActivity : BaseActivity() {
 
     private fun showProFeaturesShowcaseSheet() {
         if (isFinishing || isDestroyed) return
-        val sheet = BottomSheetDialog(this)
-        sheet.setOnShowListener {
-            val bottomSheet = sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            bottomSheet?.let {
-                val behavior = BottomSheetBehavior.from(it)
-                behavior.state = BottomSheetBehavior.STATE_EXPANDED
-                behavior.skipCollapsed = true
-            }
-        }
-        val b = BottomSheetProFeaturesBinding.inflate(layoutInflater)
-        sheet.setContentView(b.root)
-
-        TelegramAnimations.applyPressBounce(b.btnGetPro, 0.94f)
-        b.btnGetPro.setOnClickListener {
-            sheet.dismiss()
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://calculatorhidefiles.in/pro")))
-            } catch (_: Exception) {
-                Toast.makeText(this, "Could not open browser", Toast.LENGTH_SHORT).show()
-            }
-        }
-        sheet.show()
+        ProFeaturesActivity.open(this)
     }
 
     private fun showHideFileActionDialog() {

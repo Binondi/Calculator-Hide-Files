@@ -14,7 +14,7 @@
 <li><b>Manage Files:</b> Import, organize, and remove files within the app. Data remains protected locally on your device.</li>
 </ol><p><b>Requirements:</b></p>
 <ul>
-<li>Android 6.0 or higher</li>
+<li>Android 8.0 or higher</li>
 <li>Storage permissions enabled</li>
 <li>“Manage All Files” permission may be required on Android 11+ for full file access functionality</li>
 </ul><p><b>Technologies Used:</b> Kotlin, XML, Android SDK, MediaStore API, and secure local storage techniques</p><p><b>Open Source:</b> This project is fully open-source, allowing users to inspect the code and verify how data is handled.</p><p><b>Privacy Focus:</b> The app operates entirely offline and does not collect or share user data.</p>

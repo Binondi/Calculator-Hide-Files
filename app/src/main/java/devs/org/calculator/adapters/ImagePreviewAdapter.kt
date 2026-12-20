@@ -96,6 +96,7 @@ class ImagePreviewAdapter(
         private var seekHandler = Handler(Looper.getMainLooper())
         private var seekRunnable: Runnable? = null
         private var mediaPlayer: MediaPlayer? = null
+        private var audioMediaDataSource: android.media.MediaDataSource? = null
         private var isMediaPlayerPrepared = false
         private var isPlaying = false
         private var currentPosition = 0
@@ -182,6 +183,56 @@ class ImagePreviewAdapter(
                     }
                     val isEncrypted = hiddenFile?.isEncrypted ?: file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)
                     if (isEncrypted) {
+                        // In-memory fast path for encrypted images (zero plaintext written to disk)
+                        val maybeImageType = hiddenFile?.fileType ?: decryptedFileType
+                        if (maybeImageType == FileManager.FileType.IMAGE) {
+                            val imageBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                devs.org.calculator.utils.SecurityUtils.decryptBytesToMemory(context, file)
+                            }
+                            if (boundFilePath != file.absolutePath) return@launch
+                            if (imageBytes != null) {
+                                isVideoItem = false
+                                binding.videoLoadingIndicator.visibility = View.GONE
+                                binding.imageView.visibility = View.VISIBLE
+                                binding.videoView.visibility = View.GONE
+                                binding.audioBg.visibility = View.GONE
+                                binding.btnFullscreen.visibility = View.GONE
+                                binding.videoControlsOverlay.visibility = View.GONE
+                                Glide.with(context)
+                                    .load(imageBytes)
+                                    .override(2048, 2048)
+                                    .fitCenter()
+                                    .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
+                                    .error(R.drawable.ic_file)
+                                    .into(binding.imageView)
+                                return@launch
+                            }
+                        }
+
+                        // In-memory streaming fast path for encrypted audio / voice memos (zero disk plaintext)
+                        if (maybeImageType == FileManager.FileType.AUDIO) {
+                            val ds = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                devs.org.calculator.utils.SecurityUtils.openEncryptedMediaDataSource(context, file)
+                            }
+                            if (boundFilePath != file.absolutePath) {
+                                try { ds?.close() } catch (_: Exception) {}
+                                return@launch
+                            }
+                            if (ds != null) {
+                                isVideoItem = false
+                                binding.videoLoadingIndicator.visibility = View.GONE
+                                binding.imageView.visibility = View.GONE
+                                binding.audioBg.visibility = View.VISIBLE
+                                binding.videoView.visibility = View.GONE
+                                binding.btnFullscreen.visibility = View.GONE
+                                binding.videoControlsOverlay.visibility = View.GONE
+                                binding.audioTitle.text = hiddenFile?.fileName ?: file.name
+                                setupAudioPlayerFromDataSource(ds)
+                                setupPlaybackControls()
+                                return@launch
+                            }
+                        }
+
                         val (resolvedType, decrypted) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             if (hiddenFile != null) {
                                 hiddenFile.fileType to getDecryptedPreviewFile(context, hiddenFile)
@@ -345,6 +396,8 @@ class ImagePreviewAdapter(
                         binding.videoControlsOverlay.visibility = View.GONE
                         Glide.with(context)
                             .load(uri)
+                            .override(2048, 2048)
+                            .fitCenter()
                             .error(R.drawable.ic_file)
                             .into(binding.imageView)
                     }
@@ -382,6 +435,8 @@ class ImagePreviewAdapter(
                         binding.videoControlsOverlay.visibility = View.GONE
                         Glide.with(context)
                             .load(uri)
+                            .override(2048, 2048)
+                            .fitCenter()
                             .error(R.drawable.ic_file)
                             .into(binding.imageView)
                     }
@@ -396,12 +451,14 @@ class ImagePreviewAdapter(
         fun getFileFromUri(context: Context, uri: Uri): File? {
             return try {
                 val inputStream = context.contentResolver.openInputStream(uri) ?: return null
+                cleanupTempFile()
                 val tempFile = File.createTempFile("temp_audio", null, context.cacheDir)
                 inputStream.use { input ->
                     tempFile.outputStream().use { output ->
                         input.copyTo(output)
                     }
                 }
+                tempDecryptedFile = tempFile
                 tempFile
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -436,6 +493,33 @@ class ImagePreviewAdapter(
             seekRunnable?.let { seekHandler.removeCallbacks(it) }
         }
 
+        private fun setupAudioPlayerFromDataSource(dataSource: android.media.MediaDataSource) {
+            releaseMediaPlayer()
+            audioMediaDataSource = dataSource
+            try {
+                mediaPlayer = MediaPlayer().apply {
+                    setDataSource(dataSource)
+                    setOnPreparedListener { mp ->
+                        binding.audioSeekBar.valueTo = mp.duration.coerceAtLeast(1).toFloat()
+                        binding.audioSeekBar.value = 0f
+                        setupSeekBar()
+                        isMediaPlayerPrepared = true
+                    }
+                    setOnCompletionListener {
+                        stopAndResetAudio()
+                    }
+                    setOnErrorListener { _, _, _ ->
+                        releaseMediaPlayer()
+                        true
+                    }
+                    prepareAsync()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                releaseMediaPlayer()
+            }
+        }
+
         private fun setupAudioPlayer(file: File) {
             try {
                 mediaPlayer = MediaPlayer().apply {
@@ -466,7 +550,10 @@ class ImagePreviewAdapter(
                 mediaPlayer?.let { mp ->
                     if (mp.isPlaying && isMediaPlayerPrepared) {
                         try {
-                            binding.audioSeekBar.value = mp.currentPosition.toFloat()
+                            val minVal = binding.audioSeekBar.valueFrom
+                            val maxVal = binding.audioSeekBar.valueTo
+                            val safePos = mp.currentPosition.toFloat().coerceIn(minVal, maxVal)
+                            binding.audioSeekBar.value = safePos
                             seekHandler.postDelayed(seekRunnable!!, 100)
                         } catch (e: Exception) {
                             e.printStackTrace()
@@ -491,7 +578,8 @@ class ImagePreviewAdapter(
                         try {
                             val newPosition = mp.currentPosition - 10000
                             mp.seekTo(maxOf(0, newPosition))
-                            binding.audioSeekBar.value = mp.currentPosition.toFloat()
+                            val safePos = mp.currentPosition.toFloat().coerceIn(binding.audioSeekBar.valueFrom, binding.audioSeekBar.valueTo)
+                            binding.audioSeekBar.value = safePos
                         } catch (e: Exception) {
                             e.printStackTrace()
                         }
@@ -505,7 +593,8 @@ class ImagePreviewAdapter(
                         try {
                             val newPosition = mp.currentPosition + 10000
                             mp.seekTo(minOf(mp.duration, newPosition))
-                            binding.audioSeekBar.value = mp.currentPosition.toFloat()
+                            val safePos = mp.currentPosition.toFloat().coerceIn(binding.audioSeekBar.valueFrom, binding.audioSeekBar.valueTo)
+                            binding.audioSeekBar.value = safePos
                         } catch (e: Exception) {
                             e.printStackTrace()
                         }
@@ -556,10 +645,10 @@ class ImagePreviewAdapter(
         fun stopAndResetAudio() {
             try {
                 mediaPlayer?.let { mp ->
-                    if (mp.isPlaying) {
-                        mp.stop()
-                        mp.prepare()
-                    } else if (isMediaPlayerPrepared) {
+                    if (isMediaPlayerPrepared) {
+                        if (mp.isPlaying) {
+                            mp.pause()
+                        }
                         mp.seekTo(0)
                     }
                 }
@@ -588,6 +677,8 @@ class ImagePreviewAdapter(
                 e.printStackTrace()
             } finally {
                 mediaPlayer = null
+                try { audioMediaDataSource?.close() } catch (_: Exception) {}
+                audioMediaDataSource = null
                 isPlaying = false
                 isMediaPlayerPrepared = false
                 seekRunnable?.let { seekHandler.removeCallbacks(it) }
@@ -908,11 +999,11 @@ class ImagePreviewAdapter(
     override fun onViewRecycled(holder: ImageViewHolder) {
         super.onViewRecycled(holder)
         attachedHolders.remove(holder)
-        allHolders.remove(holder)
         holder.cancelPendingBind()
         holder.releaseMediaPlayer()
         holder.releaseVideoPlayer()
         holder.cleanupTempFile()
+        try { Glide.with(context).clear(holder.itemView.findViewById<android.view.View>(R.id.imageView)) } catch (_: Exception) {}
     }
 
     fun setControlsVisible(visible: Boolean, animate: Boolean) {

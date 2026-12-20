@@ -13,8 +13,8 @@ android {
         minSdk = 26
         //noinspection OldTargetApi
         targetSdk = 34
-        versionCode = 27
-        versionName = "2.1.11"
+        versionCode = 28
+        versionName = "2.1.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -53,6 +53,11 @@ android {
         dataBinding = true
     }
 
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 
     packaging {
         resources {

@@ -229,9 +229,10 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
 
             val mimeType = contentResolver.getType(uri)
             val fallbackExt = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: ""
-            val desiredName = originalName?.takeIf { it.isNotBlank() }
+            val rawDesiredName = originalName?.takeIf { it.isNotBlank() }
                 ?: originalPath?.takeIf { it.isNotBlank() }?.let { File(it).name }
                 ?: if (fallbackExt.isNotEmpty()) "${System.currentTimeMillis()}.$fallbackExt" else "${System.currentTimeMillis()}"
+            val desiredName = File(rawDesiredName).name.ifBlank { "${System.currentTimeMillis()}" }
 
             var targetFile = File(targetDir, desiredName)
             if (targetFile.exists()) {
@@ -594,35 +595,46 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
                     val targetName = headerMeta?.originalFileName
 
                     if (hiddenFile?.isEncrypted == true || (file.name.endsWith(ENCRYPTED_EXTENSION) && hiddenFile == null)) {
-                        val decryptedFile = if (targetName != null && targetName.isNotEmpty()) {
-                            File(file.parentFile ?: file.parent?.let { File(it) }, targetName)
+                        val parentDir = file.parentFile ?: file.parent?.let { File(it) }
+                        val safeTargetName = targetName?.takeIf { it.isNotBlank() }?.let { File(it).name }
+                        var decryptedFile = if (!safeTargetName.isNullOrBlank()) {
+                            File(parentDir, safeTargetName)
                         } else {
                             SecurityUtils.changeFileExtension(file, extension)
                         }
+                        if (decryptedFile.exists()) {
+                            val base = decryptedFile.nameWithoutExtension
+                            val ext = decryptedFile.extension
+                            var counter = 1
+                            while (decryptedFile.exists()) {
+                                val nextName = if (ext.isNotEmpty()) "${base}_$counter.$ext" else "${base}_$counter"
+                                decryptedFile = File(parentDir, nextName)
+                                counter++
+                            }
+                        }
                         if (SecurityUtils.decryptFile(context, file, decryptedFile)) {
                             if (decryptedFile.exists() && decryptedFile.length() > 0) {
-                                VaultMetadataStore.renameKey(file, decryptedFile)
-                                if (hiddenFile != null) {
-                                    hiddenFileRepository.updateEncryptionStatus(
-                                        filePath = file.absolutePath,
-                                        newFilePath = decryptedFile.absolutePath,
-                                        encryptedFileName = decryptedFile.name,
-                                        isEncrypted = false
-                                    )
-                                } else {
-                                    hiddenFileRepository.insertHiddenFile(
-                                        HiddenFileEntity(
-                                            filePath = decryptedFile.absolutePath,
-                                            fileName = decryptedFile.name,
-                                            encryptedFileName = file.name,
-                                            fileType = typeToUse,
-                                            originalExtension = extension,
+                                if (file.delete()) {
+                                    VaultMetadataStore.renameKey(file, decryptedFile)
+                                    if (hiddenFile != null) {
+                                        hiddenFileRepository.updateEncryptionStatus(
+                                            filePath = file.absolutePath,
+                                            newFilePath = decryptedFile.absolutePath,
+                                            encryptedFileName = decryptedFile.name,
                                             isEncrypted = false
                                         )
-                                    )
-                                }
-
-                                if (file.delete()) {
+                                    } else {
+                                        hiddenFileRepository.insertHiddenFile(
+                                            HiddenFileEntity(
+                                                filePath = decryptedFile.absolutePath,
+                                                fileName = decryptedFile.name,
+                                                encryptedFileName = file.name,
+                                                fileType = typeToUse,
+                                                originalExtension = extension,
+                                                isEncrypted = false
+                                            )
+                                        )
+                                    }
                                     decryptedFiles[file] = decryptedFile
                                     successCount++
                                 } else {
@@ -630,7 +642,7 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
                                     failCount++
                                 }
                             } else {
-                                decryptedFile.delete()
+                                if (decryptedFile.exists()) decryptedFile.delete()
                                 failCount++
                             }
                         } else {
