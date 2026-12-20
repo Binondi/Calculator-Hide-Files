@@ -1386,9 +1386,12 @@ class ViewFolderActivity : BaseActivity() {
 
                         if (isEncrypted) {
                             val originalExtension = hiddenFile?.originalExtension ?: headerMeta?.originalExtension ?: ".jpg"
-                            val originalName = headerMeta?.originalFileName ?: originMeta?.originalName
-                            val decryptedFile = if (originalName != null && originalName.isNotEmpty()) {
-                                File(file.parentFile, originalName)
+                            val originalName = originMeta?.originalName?.takeIf { it.isNotBlank() }
+                                ?: hiddenFile?.fileName?.takeIf { it.isNotBlank() }
+                                ?: headerMeta?.originalFileName?.takeIf { it.isNotBlank() }
+                            val safeTempName = originalName?.let { File(it).name }?.takeIf { it.isNotBlank() }
+                            val decryptedFile = if (safeTempName != null) {
+                                File(file.parentFile, safeTempName)
                             } else {
                                 SecurityUtils.changeFileExtension(file, originalExtension)
                             }
@@ -1580,7 +1583,7 @@ class ViewFolderActivity : BaseActivity() {
                     try {
                         val newFile = File(destinationFolder, file.name)
                         file.copyTo(newFile, overwrite = true)
-                        VaultMetadataStore.copyKey(file, newFile)
+                        VaultMetadataStore.renameKey(file, newFile)
 
                         val hiddenFile = fileAdapter?.hiddenFileRepository?.getHiddenFileByPath(file.absolutePath)
                         hiddenFile?.let {

@@ -299,15 +299,16 @@ class PreviewActivity : BaseActivity() {
                                 val isEncrypted = hiddenFile?.isEncrypted == true || file.name.endsWith(FileManager.ENCRYPTED_EXTENSION)
 
                                 val storedMeta = devs.org.calculator.utils.VaultMetadataStore.getMetadata(file)
-                                val originalName = headerMeta?.originalFileName?.takeIf { it.isNotBlank() }
-                                    ?: storedMeta?.originalName
-                                    ?: hiddenFile?.fileName
+                                val originalName = storedMeta?.originalName?.takeIf { it.isNotBlank() }
+                                    ?: hiddenFile?.fileName?.takeIf { it.isNotBlank() }
+                                    ?: headerMeta?.originalFileName?.takeIf { it.isNotBlank() }
                                 val originalPath = storedMeta?.originalPath
 
                                 if (isEncrypted) {
                                     val originalExtension = hiddenFile?.originalExtension ?: headerMeta?.originalExtension ?: ".jpg"
-                                    val decryptedFile = if (originalName != null && originalName.isNotEmpty()) {
-                                        File(file.parentFile, originalName)
+                                    val safeTempName = originalName?.let { File(it).name }?.takeIf { it.isNotBlank() }
+                                    val decryptedFile = if (safeTempName != null) {
+                                        File(file.parentFile, safeTempName)
                                     } else {
                                         SecurityUtils.changeFileExtension(file, originalExtension)
                                     }

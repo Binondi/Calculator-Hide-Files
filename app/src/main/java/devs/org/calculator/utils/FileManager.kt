@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.RecoverableSecurityException
 import android.content.ActivityNotFoundException
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -11,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
@@ -355,6 +357,79 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
             if (uri.scheme != "content") return null
 
             return try {
+                if (DocumentsContract.isDocumentUri(context, uri)) {
+                    val docId = DocumentsContract.getDocumentId(uri)
+                    when (uri.authority) {
+                        "com.android.externalstorage.documents" -> {
+                            val parts = docId.split(":", limit = 2)
+                            if (parts.size == 2) {
+                                val type = parts[0]
+                                val relPath = parts[1]
+                                if ("primary".equals(type, ignoreCase = true)) {
+                                    return File(Environment.getExternalStorageDirectory(), relPath).absolutePath
+                                } else {
+                                    val sdCandidate = File("/storage/$type/$relPath")
+                                    if (sdCandidate.exists() || sdCandidate.parentFile?.exists() == true) {
+                                        return sdCandidate.absolutePath
+                                    }
+                                }
+                            }
+                        }
+                        "com.android.providers.downloads.documents" -> {
+                            if (docId.startsWith("raw:")) {
+                                val rawPath = docId.removePrefix("raw:")
+                                if (rawPath.isNotBlank()) return rawPath
+                            }
+                            val numericId = docId.removePrefix("msf:").removePrefix("msd:").toLongOrNull()
+                            if (numericId != null) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    queryMediaStorePath(
+                                        ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, numericId)
+                                    )?.let { return it }
+                                }
+                                queryMediaStorePath(
+                                    ContentUris.withAppendedId(
+                                        Uri.parse("content://downloads/public_downloads"),
+                                        numericId
+                                    )
+                                )?.let { return it }
+                                queryMediaStorePath(
+                                    MediaStore.Files.getContentUri("external"),
+                                    "${MediaStore.MediaColumns._ID}=?",
+                                    arrayOf(numericId.toString())
+                                )?.let { return it }
+                            }
+                        }
+                        "com.android.providers.media.documents" -> {
+                            val parts = docId.split(":", limit = 2)
+                            if (parts.size == 2) {
+                                val contentUri = when (parts[0]) {
+                                    "image" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                                    "video" -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                                    "audio" -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                                    else -> MediaStore.Files.getContentUri("external")
+                                }
+                                queryMediaStorePath(
+                                    contentUri,
+                                    "${MediaStore.MediaColumns._ID}=?",
+                                    arrayOf(parts[1])
+                                )?.let { return it }
+                            }
+                        }
+                    }
+                }
+                queryMediaStorePath(uri)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun queryMediaStorePath(
+            uri: Uri,
+            selection: String? = null,
+            selectionArgs: Array<String>? = null
+        ): String? {
+            return try {
                 val projection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     arrayOf(
                         MediaStore.MediaColumns.DATA,
@@ -364,7 +439,7 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
                 } else {
                     arrayOf(MediaStore.MediaColumns.DATA)
                 }
-                context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                context.contentResolver.query(uri, projection, selection, selectionArgs, null)?.use { cursor ->
                     if (!cursor.moveToFirst()) return null
                     val dataIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
                     if (dataIdx != -1) {
@@ -496,8 +571,9 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
                         val originalExtension = ".${file.extension.lowercase()}"
                         val fileType = getFileType(file)
                         val encryptedFile = SecurityUtils.changeFileExtension(file, ENCRYPTED_EXTENSION)
+                        val originDisplayName = VaultMetadataStore.getMetadata(file)?.originalName?.takeIf { it.isNotBlank() } ?: file.name
                         val metadata = SecurityUtils.EncryptedFileMetadata(
-                            originalFileName = file.name,
+                            originalFileName = originDisplayName,
                             originalExtension = originalExtension,
                             fileType = fileType
                         )
