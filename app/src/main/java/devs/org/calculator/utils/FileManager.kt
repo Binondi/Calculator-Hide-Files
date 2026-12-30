@@ -69,13 +69,64 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
         fun getFileType(file: File): FileType {
             val extension = file.extension.lowercase()
             return when (extension) {
-                "jpg", "jpeg", "png", "gif", "bmp", "webp" -> FileType.IMAGE
+                "jpg", "jpeg", "jpe", "jfif", "pjpeg", "pjp",
+                "png", "gif", "bmp", "dib", "webp",
+                "heic", "heif", "avif",
+                "tif", "tiff", "ico",
+                "dng", "raw", "cr2", "nef", "arw", "rw2", "orf", "sr2" -> FileType.IMAGE
                 "mp4", "avi", "mkv", "mov", "wmv", "flv", "webm", "3gp" -> FileType.VIDEO
                 "mp3", "wav", "flac", "aac", "ogg", "m4a", "opus", "wma", "amr", "3ga", "mid", "midi" -> FileType.AUDIO
                 "txt" -> FileType.NOTE
                 "pdf" -> FileType.PDF
                 else -> FileType.DOCUMENT
             }
+        }
+
+        fun isGifFile(
+            file: File,
+            displayName: String? = null,
+            extensionOverride: String? = null
+        ): Boolean {
+            val ext = extensionOverride
+                ?.trim()
+                ?.removePrefix(".")
+                ?.lowercase()
+                ?.takeIf { it.isNotEmpty() }
+                ?: displayName?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotEmpty() }
+                ?: file.name.removeSuffix(ENCRYPTED_EXTENSION).substringAfterLast('.', "").lowercase()
+            return ext == "gif"
+        }
+
+        fun resolveExtensionFromUri(context: Context, uri: Uri, mimeType: String?): String {
+            val fromMimeMap = mimeType?.let {
+                MimeTypeMap.getSingleton().getExtensionFromMimeType(it)
+            }?.takeIf { it.isNotBlank() }
+            if (fromMimeMap != null) return fromMimeMap.lowercase()
+
+            val fromKnownMime = when (mimeType?.lowercase()) {
+                "image/jpeg", "image/pjpeg" -> "jpg"
+                "image/png" -> "png"
+                "image/gif" -> "gif"
+                "image/webp" -> "webp"
+                "image/heic", "image/heic-sequence" -> "heic"
+                "image/heif", "image/heif-sequence" -> "heif"
+                "image/avif" -> "avif"
+                "image/bmp", "image/x-ms-bmp" -> "bmp"
+                "image/tiff", "image/tif" -> "tiff"
+                "image/x-icon", "image/vnd.microsoft.icon" -> "ico"
+                "image/x-adobe-dng" -> "dng"
+                else -> null
+            }
+            if (fromKnownMime != null) return fromKnownMime
+
+            val nameFromUri = try {
+                FileName(context).getFileNameFromUri(uri)
+            } catch (_: Exception) {
+                null
+            }
+            return nameFromUri?.substringAfterLast('.', "")?.lowercase()
+                ?.takeIf { it.isNotBlank() && it != nameFromUri.lowercase() }
+                ?: ""
         }
     }
 
@@ -161,14 +212,14 @@ class FileManager(private val context: Context, private val lifecycleOwner: Life
 
             // Create unique target file to avoid millisecond collisions
             val mimeType = contentResolver.getType(uri)
-            val extension = MimeTypeMap.getSingleton()
-                .getExtensionFromMimeType(mimeType) ?: ""
+            val extension = resolveExtensionFromUri(context, uri, mimeType)
+            val extSuffix = if (extension.isNotEmpty()) ".$extension" else ""
             val baseTs = System.currentTimeMillis()
-            var fileName = "${baseTs}.${extension}"
+            var fileName = "${baseTs}${extSuffix}"
             var targetFile = File(targetDir, fileName)
             var counter = 1
             while (targetFile.exists() || File(targetDir, "${targetFile.name}$ENCRYPTED_EXTENSION").exists()) {
-                fileName = "${baseTs}_${counter++}.${extension}"
+                fileName = "${baseTs}_${counter++}${extSuffix}"
                 targetFile = File(targetDir, fileName)
             }
 

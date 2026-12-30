@@ -198,13 +198,16 @@ class ImagePreviewAdapter(
                                 binding.audioBg.visibility = View.GONE
                                 binding.btnFullscreen.visibility = View.GONE
                                 binding.videoControlsOverlay.visibility = View.GONE
-                                Glide.with(context)
-                                    .load(imageBytes)
-                                    .override(2048, 2048)
-                                    .fitCenter()
-                                    .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
-                                    .error(R.drawable.ic_file)
-                                    .into(binding.imageView)
+                                val isGif = FileManager.isGifFile(
+                                    file = file,
+                                    displayName = hiddenFile?.fileName,
+                                    extensionOverride = hiddenFile?.originalExtension
+                                )
+                                loadImageIntoView(
+                                    model = imageBytes,
+                                    isGif = isGif,
+                                    skipDiskCache = true
+                                )
                                 return@launch
                             }
                         }
@@ -394,12 +397,12 @@ class ImagePreviewAdapter(
                         binding.audioBg.visibility = View.GONE
                         binding.btnFullscreen.visibility = View.GONE
                         binding.videoControlsOverlay.visibility = View.GONE
-                        Glide.with(context)
-                            .load(uri)
-                            .override(2048, 2048)
-                            .fitCenter()
-                            .error(R.drawable.ic_file)
-                            .into(binding.imageView)
+                        val isGif = FileManager.isGifFile(file)
+                        loadImageIntoView(
+                            model = uri,
+                            isGif = isGif,
+                            skipDiskCache = isEncrypted
+                        )
                     }
                     FileManager.FileType.AUDIO -> {
                         isVideoItem = false
@@ -445,6 +448,34 @@ class ImagePreviewAdapter(
                 Log.e("ImagePreviewAdapter",
                     context.getString(R.string.error_displaying_file_path, e.message))
                 showEncryptedError()
+            }
+        }
+
+        private fun loadImageIntoView(
+            model: Any,
+            isGif: Boolean,
+            skipDiskCache: Boolean
+        ) {
+            if (isGif) {
+                val request = Glide.with(context)
+                    .asGif()
+                    .load(model)
+                    .fitCenter()
+                    .error(R.drawable.ic_file)
+                if (skipDiskCache) {
+                    request.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
+                }
+                request.into(binding.imageView)
+            } else {
+                val request = Glide.with(context)
+                    .load(model)
+                    .override(2048, 2048)
+                    .fitCenter()
+                    .error(R.drawable.ic_file)
+                if (skipDiskCache) {
+                    request.diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
+                }
+                request.into(binding.imageView)
             }
         }
 
