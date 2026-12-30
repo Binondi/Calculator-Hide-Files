@@ -61,14 +61,6 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <ImageView
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:alpha="0.55"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_history"
-                app:tint="?attr/colorOnSurfaceVariant" />
-
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

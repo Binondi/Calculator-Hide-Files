@@ -359,6 +359,14 @@
             android:layout_marginTop="4dp"
             android:text="Show Trash"
             android:textSize="15sp" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/hideHomeFabsOnScrollSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Hide FABs on scroll"
+            android:textSize="15sp" />
     </LinearLayout>
 
 </LinearLayout>

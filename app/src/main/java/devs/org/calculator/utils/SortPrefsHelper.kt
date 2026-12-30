@@ -19,6 +19,7 @@ object SortPrefsHelper {
     const val KEY_NOTES_SORT = "notes_sort_order"
     const val KEY_NOTES_IS_LIST = "notes_is_list"
     const val KEY_HIDE_FAB_ON_SCROLL = "hide_fab_on_scroll"
+    const val KEY_HIDE_HOME_FAB_ON_SCROLL = "hide_home_fab_on_scroll"
     const val KEY_SHOW_VAULT_STORAGE = "show_vault_storage_card"
     const val KEY_SHOW_VAULT_TRASH = "show_vault_trash_card"
 
@@ -85,8 +86,10 @@ object SortPrefsHelper {
     data class VaultCardsCustomization(
         val initialShowStorage: Boolean,
         val initialShowTrash: Boolean,
+        val initialHideFabsOnScroll: Boolean = true,
         val onShowStorageChanged: (Boolean) -> Unit,
-        val onShowTrashChanged: (Boolean) -> Unit
+        val onShowTrashChanged: (Boolean) -> Unit,
+        val onHideFabsOnScrollChanged: ((Boolean) -> Unit)? = null
     )
 
     fun showFilterDropdown(
@@ -302,6 +305,15 @@ object SortPrefsHelper {
             }
             b.showVaultTrashSwitch.setOnCheckedChangeListener { _, isChecked ->
                 vaultCardsCustomization.onShowTrashChanged(isChecked)
+            }
+            if (vaultCardsCustomization.onHideFabsOnScrollChanged != null) {
+                b.hideHomeFabsOnScrollSwitch.visibility = View.VISIBLE
+                b.hideHomeFabsOnScrollSwitch.isChecked = vaultCardsCustomization.initialHideFabsOnScroll
+                b.hideHomeFabsOnScrollSwitch.setOnCheckedChangeListener { _, isChecked ->
+                    vaultCardsCustomization.onHideFabsOnScrollChanged.invoke(isChecked)
+                }
+            } else {
+                b.hideHomeFabsOnScrollSwitch.visibility = View.GONE
             }
         } else {
             b.vaultCardsSection.visibility = View.GONE
