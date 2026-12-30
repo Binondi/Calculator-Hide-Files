@@ -11,6 +11,7 @@ import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
@@ -51,6 +52,18 @@ class HiddenActivity : BaseActivity() {
     private var hasCheckedMigration = false
     private var hasCheckedDonate = false
 
+    private val importDeviceFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri == null) return@registerForActivityResult
+        val sourceDir = devs.org.calculator.utils.FolderImporter.resolveTreeUriToFile(treeUri)
+        if (sourceDir == null) {
+            Toast.makeText(this, "Could not access selected folder.", Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
+        importDeviceFolderWithProgress(sourceDir)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityHiddenBinding.inflate(layoutInflater)
@@ -77,6 +90,8 @@ class HiddenActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        binding.badgeImportFolderNew.visibility =
+            if (devs.org.calculator.utils.FolderImporter.hasUsedImportFolder(this)) View.GONE else View.VISIBLE
         refreshCurrentView()
         checkAndPromptMigration()
     }
@@ -174,6 +189,7 @@ class HiddenActivity : BaseActivity() {
             vaultCardsCustomization = devs.org.calculator.utils.SortPrefsHelper.VaultCardsCustomization(
                 initialShowStorage = prefs.getBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_SHOW_VAULT_STORAGE, true),
                 initialShowTrash = prefs.getBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_SHOW_VAULT_TRASH, true),
+                initialHideFabsOnScroll = prefs.getBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_HIDE_HOME_FAB_ON_SCROLL, true),
                 onShowStorageChanged = { show ->
                     prefs.setBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_SHOW_VAULT_STORAGE, show)
                     applyVaultCardsVisibility()
@@ -181,6 +197,10 @@ class HiddenActivity : BaseActivity() {
                 onShowTrashChanged = { show ->
                     prefs.setBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_SHOW_VAULT_TRASH, show)
                     applyVaultCardsVisibility()
+                },
+                onHideFabsOnScrollChanged = { hide ->
+                    prefs.setBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_HIDE_HOME_FAB_ON_SCROLL, hide)
+                    if (!hide) setHomeFabsVisible(true)
                 }
             ),
             onViewModeChanged = { newIsList ->
@@ -194,11 +214,66 @@ class HiddenActivity : BaseActivity() {
         )
     }
 
+    private var areHomeFabsHiddenByScroll = false
+
+    private fun setHomeFabsVisible(visible: Boolean) {
+        val isSelectionMode = when {
+            folderAdapter != null -> folderAdapter?.isInSelectionMode() ?: false
+            listFolderAdapter != null -> listFolderAdapter?.isInSelectionMode() ?: false
+            else -> false
+        }
+        if (isSelectionMode && visible) return
+        if (visible && !areHomeFabsHiddenByScroll) return
+        if (!visible && areHomeFabsHiddenByScroll) return
+        areHomeFabsHiddenByScroll = !visible
+        if (visible) {
+            TelegramAnimations.showViewAnimated(binding.addFolder, duration = 220L, translateYDp = 0f, useScale = true)
+            TelegramAnimations.showViewAnimated(binding.addNotes, duration = 240L, translateYDp = 0f, useScale = true)
+            TelegramAnimations.showViewAnimated(binding.importFolderWrapper, duration = 260L, translateYDp = 0f, useScale = true)
+        } else {
+            TelegramAnimations.hideViewAnimated(binding.addFolder, duration = 160L, translateYDp = 0f, useScale = true)
+            TelegramAnimations.hideViewAnimated(binding.addNotes, duration = 160L, translateYDp = 0f, useScale = true)
+            TelegramAnimations.hideViewAnimated(binding.importFolderWrapper, duration = 160L, translateYDp = 0f, useScale = true)
+        }
+    }
+
     private fun setupClickListeners() {
+        val prefs = PrefsUtil(this)
+        binding.recyclerView.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
+                val hideOnScroll = prefs.getBoolean(devs.org.calculator.utils.SortPrefsHelper.KEY_HIDE_HOME_FAB_ON_SCROLL, true)
+                if (!hideOnScroll) {
+                    setHomeFabsVisible(true)
+                    return
+                }
+                if (dy > 6) {
+                    setHomeFabsVisible(false)
+                } else if (dy < -6 || !recyclerView.canScrollVertically(-1)) {
+                    setHomeFabsVisible(true)
+                }
+            }
+        })
+
+        TelegramAnimations.applyPressBounce(binding.importFolderFab, 0.92f)
         TelegramAnimations.applyPressBounce(binding.addNotes, 0.92f)
         TelegramAnimations.applyPressBounce(binding.addFolder, 0.92f)
         TelegramAnimations.applyPressBounce(binding.deleteSelected, 0.92f)
         binding.recyclerView.itemAnimator = TelegramAnimations.createTelegramItemAnimator()
+
+        binding.badgeImportFolderNew.visibility =
+            if (devs.org.calculator.utils.FolderImporter.hasUsedImportFolder(this)) View.GONE else View.VISIBLE
+
+        binding.importFolderFab.setOnClickListener {
+            devs.org.calculator.utils.FolderImporter.showImportInfoOrLaunch(
+                context = this,
+                onExplorePro = { showProFeaturesShowcaseSheet() }
+            ) {
+                devs.org.calculator.utils.FolderImporter.markImportFolderUsed(this)
+                binding.badgeImportFolderNew.visibility = View.GONE
+                (application as? devs.org.calculator.CalculatorApp)?.isWaitingForResult = true
+                importDeviceFolderLauncher.launch(null)
+            }
+        }
 
         binding.addNotes.setOnClickListener {
             startActivity(Intent(this, NotesActivity::class.java))
@@ -388,9 +463,48 @@ class HiddenActivity : BaseActivity() {
         menu.findItem(R.id.list)?.isVisible = !isSelectionMode
         menu.findItem(R.id.settings)?.isVisible = !isSelectionMode
         
+        areHomeFabsHiddenByScroll = false
         binding.deleteSelected.visibility = if (isSelectionMode) View.VISIBLE else View.GONE
         binding.addFolder.visibility = if (isSelectionMode) View.GONE else View.VISIBLE
         binding.addNotes.visibility = if (isSelectionMode) View.GONE else View.VISIBLE
+        binding.importFolderWrapper.visibility = if (isSelectionMode) View.GONE else View.VISIBLE
+    }
+
+    private fun importDeviceFolderWithProgress(sourceDir: File) {
+        val progressDialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Importing Folder")
+            .setMessage("Moving \"${sourceDir.name}\" to vault...")
+            .setCancelable(false)
+            .create()
+        progressDialog.show()
+
+        lifecycleScope.launch {
+            val result = devs.org.calculator.utils.FolderImporter.importFolder(
+                context = this@HiddenActivity,
+                sourceDir = sourceDir,
+                destParentDir = hiddenDir,
+                vaultRootDir = hiddenDir,
+                includeSubfolders = false
+            )
+            progressDialog.dismiss()
+            if (result.success) {
+                devs.org.calculator.utils.FolderImporter.markImportFolderUsed(this@HiddenActivity)
+                binding.badgeImportFolderNew.visibility = View.GONE
+                val msg = if (result.skippedSubfolders > 0) {
+                    "Imported \"${result.folderName}\" (${result.fileCount} files, skipped ${result.skippedSubfolders} subfolder(s))"
+                } else {
+                    "Imported \"${result.folderName}\" (${result.fileCount} files)"
+                }
+                Toast.makeText(this@HiddenActivity, msg, Toast.LENGTH_LONG).show()
+                refreshCurrentView()
+            } else {
+                Toast.makeText(
+                    this@HiddenActivity,
+                    result.errorMessage ?: "Failed to import folder.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
     }
 
     private fun showEmptyState() {

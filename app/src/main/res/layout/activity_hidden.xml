@@ -295,6 +295,60 @@
 
     </LinearLayout>
 
+    <FrameLayout
+        android:id="@+id/importFolderWrapper"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        app:layout_constraintBottom_toTopOf="@+id/addNotes"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            android:id="@+id/importFolderFab"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Import Folder"
+            android:textStyle="bold"
+            android:layout_marginBottom="4dp"
+            android:layout_marginEnd="8dp"
+            app:icon="@drawable/ic_import"
+            app:cornerRadius="16dp"
+            app:elevation="4dp"
+            app:backgroundTint="?attr/colorSecondaryContainer"
+            app:iconTint="?attr/colorOnSecondaryContainer"
+            android:textColor="?attr/colorOnSecondaryContainer" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/badgeImportFolderNew"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="-6dp"
+            android:layout_marginEnd="4dp"
+            android:elevation="8dp"
+            app:cardBackgroundColor="?attr/colorPrimary"
+            app:cardCornerRadius="10dp"
+            app:cardElevation="6dp"
+            app:strokeWidth="0dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="1.5dp"
+                android:text="NEW"
+                android:textColor="?attr/colorOnPrimary"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+        </com.google.android.material.card.MaterialCardView>
+
+    </FrameLayout>
+
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/addNotes"
         android:layout_width="wrap_content"

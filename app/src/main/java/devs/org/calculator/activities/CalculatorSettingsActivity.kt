@@ -54,6 +54,7 @@ class CalculatorSettingsActivity : BaseCalculatorActivity() {
         binding.colorPaletteSummaryText.text = devs.org.calculator.utils.ColorThemeHelper.getPaletteLabel(this)
         binding.vibrationStatus.isChecked = prefs.getBoolean("vibration_haptic", true)
         binding.soundStatus.isChecked = prefs.getBoolean("sound_haptic", true)
+        binding.historyStatus.isChecked = prefs.getBoolean("save_calculation_history", true)
         val precision = prefs.getInt("precision", 3)
         binding.precisionSlider.value = precision.toFloat()
         binding.previewFormatText.text = formatResult(DEFAULT_PRECISION,precision)
@@ -131,6 +132,9 @@ class CalculatorSettingsActivity : BaseCalculatorActivity() {
             if (isChecked) {
                 binding.soundStatus.playSoundEffect(SoundEffectConstants.CLICK)
             }
+        }
+        binding.historyStatus.setOnCheckedChangeListener { _, isChecked ->
+            prefs.setBoolean("save_calculation_history", isChecked)
         }
         binding.precisionSlider.addOnChangeListener { _, value, _ ->
             prefs.setInt("precision", value.toInt())

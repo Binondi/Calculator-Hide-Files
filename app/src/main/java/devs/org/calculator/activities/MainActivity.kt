@@ -184,7 +184,7 @@ class MainActivity : BaseCalculatorActivity(), DialogActionsCallback, DialogUtil
         binding.toolbar.setOnMenuItemClickListener { menuItem ->
             when(menuItem.itemId) {
                 R.id.history -> {
-                    startActivity(Intent(this, CalculationHistoryActivity::class.java))
+                    devs.org.calculator.utils.CalculationHistoryBottomSheet.show(this, this)
                     true
                 }
                 R.id.settings -> {
@@ -760,11 +760,13 @@ class MainActivity : BaseCalculatorActivity(), DialogActionsCallback, DialogUtil
             val precision = prefs.getInt("precision", 3)
             val formattedResult = formatResult(result, precision)
 
-            lifecycleScope.launch(Dispatchers.IO) {
-                historyDao.insert(CalculationHistory(
-                    expression = cleanExpression,
-                    result = "= $formattedResult"
-                ))
+            if (prefs.getBoolean("save_calculation_history", true) && isActualCalculation(rawExpression)) {
+                lifecycleScope.launch(Dispatchers.IO) {
+                    historyDao.insert(CalculationHistory(
+                        expression = cleanExpression,
+                        result = "= $formattedResult"
+                    ))
+                }
             }
 
             currentExpression = formattedResult
@@ -778,6 +780,13 @@ class MainActivity : BaseCalculatorActivity(), DialogActionsCallback, DialogUtil
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    private fun isActualCalculation(rawExpression: String): Boolean {
+        val trimmed = rawExpression.trim()
+        if (trimmed.isEmpty()) return false
+        // Do not store plain numbers (e.g., mistyped PINs/passcodes) in calculation history
+        return !trimmed.matches(Regex("^[+-]?\\d+(\\.\\d+)?$"))
     }
 
     private fun getAdjustedCursorPos(displayText: String, cleanPos: Int): Int {

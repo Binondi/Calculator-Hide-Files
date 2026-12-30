@@ -14,7 +14,6 @@
         android:paddingTop="16dp"
         android:paddingBottom="24dp">
 
-        <!-- Hero Lottie Animation Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardIcon"
             android:layout_width="wrap_content"
