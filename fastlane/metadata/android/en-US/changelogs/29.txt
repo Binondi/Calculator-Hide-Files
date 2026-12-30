@@ -1,0 +1,8 @@
+- New Import Folder button on Vault Home with info sheet and NEW badge
+- Extended image format support (GIF animation playback, WebP, HEIC, HEIF, AVIF, TIFF, DNG, RAW, and more)
+- Fixed mistyped PINs/plain numbers being saved to calculation history
+- Added Calculation History toggle in Calculator Settings
+- Calculation history now opens in a clean bottom sheet
+- Added Hide FABs on scroll option in Vault Home filters
+- Fixed original filename and folder path restore on unhide
+

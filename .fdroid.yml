@@ -43,10 +43,24 @@ Builds:
     gradle:
       - yes
 
+  - versionName: 2.1.12
+    versionCode: 28
+    commit: v2.1.12
+    subdir: app
+    gradle:
+      - yes
+
+  - versionName: 2.1.13
+    versionCode: 29
+    commit: v2.1.13
+    subdir: app
+    gradle:
+      - yes
+
 AllowedAPKSigningKeys: 1b6a72f8e4c73a7efde023fe9d9f7740cc00534375713d66232d7e4352999b7f
 Binaries: https://github.com/Binondi/Calculator-Hide-Files/releases/download/v%v/app-release.apk
 
 AutoUpdateMode: Version v%v
 UpdateCheckMode: Tags
-CurrentVersion: 2.1.11
-CurrentVersionCode: 27
+CurrentVersion: 2.1.13
+CurrentVersionCode: 29
