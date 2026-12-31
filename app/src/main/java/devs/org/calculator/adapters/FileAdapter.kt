@@ -286,7 +286,7 @@ class FileAdapter(
                 binding.loadingProgress.visibility = View.GONE
                 binding.videoPlay.visibility = View.GONE
                 binding.fileIconImageView.setPadding(28, 28, 28, 28)
-                binding.fileIconImageView.setImageResource(R.drawable.encrypted)
+                binding.fileIconImageView.setImageResource(R.drawable.ic_privacy_tip)
                 return
             }
 
@@ -347,16 +347,14 @@ class FileAdapter(
                 return
             }
 
-            // Keep thumbnail loading indicator hidden to avoid scroll lag
             binding.loadingProgress.visibility = View.GONE
             binding.fileIconImageView.setImageDrawable(null)
 
             val model: Any? = withContext(previewDispatcher) {
                 try {
                     if (isVideo) {
-                        // 1. Try instant in-memory encrypted header thumbnail (v2 files; 0 disk plaintext)
                         SecurityUtils.readThumbnailBytesFromEncryptedFile(context, file)?.let { return@withContext it }
-                        // 2. Fallback for legacy / v1 videos
+
                         if (SecurityUtils.isSingleStreamLargeV1(file)) return@withContext null
                         val thumbFile = SecurityUtils.getDecryptedVideoThumbnail(context, metadata)
                         if (thumbFile != null && thumbFile.exists() && thumbFile.length() > 0) {
@@ -364,9 +362,9 @@ class FileAdapter(
                         } else null
                     } else {
                         if (SecurityUtils.isSingleStreamLargeV1(file)) return@withContext null
-                        // 1. In-memory decryption first (zero plaintext on disk; size-capped for low-RAM devices)
+
                         SecurityUtils.decryptBytesToMemory(context, file)?.let { return@withContext it }
-                        // 2. Fallback only for oversized (>20MB) or legacy images
+
                         val decryptedFile = getDecryptedPreviewFile(context, metadata)
                         if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
                             getUriForPreviewFile(context, decryptedFile)
@@ -389,7 +387,7 @@ class FileAdapter(
                         .override(512, 512)
                         .centerCrop()
                         .diskCacheStrategy(DiskCacheStrategy.NONE)
-                        .error(R.drawable.encrypted)
+                        .error(R.drawable.ic_privacy_tip)
                         .into(binding.fileIconImageView)
                 } catch (e: Exception) {
                     Log.e("FileAdapter", "Glide error for encrypted file: ${e.message}")
@@ -403,7 +401,7 @@ class FileAdapter(
         private fun showEncryptedIcon() {
             binding.loadingProgress.visibility = View.GONE
             binding.fileIconImageView.setPadding(25, 25, 25, 25)
-            binding.fileIconImageView.setImageResource(R.drawable.encrypted)
+            binding.fileIconImageView.setImageResource(R.drawable.ic_privacy_tip)
         }
 
         fun updateSelectionUI(isSelected: Boolean, animate: Boolean = true) {
