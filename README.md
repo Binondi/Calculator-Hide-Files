@@ -8,7 +8,7 @@
   <img alt="Latest Release" src="https://img.shields.io/badge/Releases-v2.1.13-000000?logo=github&logoColor=white&style=for-the-badge">
 </a>
 <a href="https://github.com/Binondi/Calculator-Hide-Files/releases">
-  <img alt="Downloads" src="https://img.shields.io/badge/Downloads-12K%2B-111111?logo=github&logoColor=white&style=for-the-badge">
+  <img alt="Downloads" src="https://img.shields.io/badge/Downloads-28K%2B-111111?logo=github&logoColor=white&style=for-the-badge">
 </a>
 <a href="LICENSE">
   <img alt="GNU GPL v3.0 License" src="https://img.shields.io/badge/License-GPL--3.0-000000?logo=gnu&logoColor=white&style=for-the-badge">
